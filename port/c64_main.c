@@ -391,7 +391,8 @@ static const char *const rom_kernal[] = { "kernal.rom", "c64kernal.rom", "kernal
 static const char *const rom_chargen[] = { "chargen.rom", "c64chargen.rom", "chargen", "characters.rom",
                                            "characters.901225-01.bin", "chargen-901225-01.bin", NULL };
 static const char *const rom_1541[] = { "1541.rom", "dos1541", "dos1541.rom", "1541-ii.rom", "dos1541ii",
-                                        "1541-II.251968-03.bin", "dos1541-325302-01+901229-05.bin", NULL };
+                                        "1541-II.251968-03.bin", "dos1541ii-251968-03.bin",
+                                        "dos1541-325302-01+901229-05.bin", NULL };
 
 static uint8_t *load_rom(const char *const *names, size_t size)
 {

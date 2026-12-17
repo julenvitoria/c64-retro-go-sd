@@ -1,0 +1,101 @@
+# Commodore 64 for the Game & Watch (retro-go SD)
+
+*[Leer en español](README.es.md)*
+
+The Commodore 64 as an external core for the **retro-go SD** firmware. The
+emulation is [esp32cbm](https://github.com/rlucencic/esp32cbm), Robert
+Lucencic's C64 for the ESP32: a 6510 exact to the bus cycle, the VIC-II,
+the SID, both CIAs and a real 1541 drive with its own 6502, so fast loaders
+and most copy protections work as on the machine. It is trimmed to fit
+the console's memory and checked against the original on the PC.
+
+**State:** it runs under gwemu (the console emulator): disks, programs and
+cartridges start by themselves and play. It has not been tried on a real
+console yet.
+
+## On the SD card
+
+You need retro-go SD firmware v2.0.0-rc1 or later.
+
+```
+/cores/c64.bin                 <- the core
+/bios/c64/basic.rom            <- the C64's ROMs (see below)
+/bios/c64/kernal.rom
+/bios/c64/chargen.rom
+/bios/c64/1541.rom             <- the drive's, for disks
+/roms/c64/game.d64             <- games: .d64 .g64 .d71 .prg .t64 .crt
+```
+
+In the launcher it is the **Commodore 64** tab.
+
+### The ROMs
+
+They are Commodore's and are not part of this core. [VICE](https://vice-emu.sourceforge.io)
+ships them: copy its `C64/basic-901226-01.bin`, `kernal-901227-03.bin`,
+`chargen-901225-01.bin` and `DRIVES/dos1541-325302-01+901229-05.bin` (or
+`dos1541ii-251968-03.bin`) to `/bios/c64`; the core knows those names, and
+`basic.rom`, `kernal.rom`, `chargen.rom`, `1541.rom` too. Or let
+[`tools/fetch_roms.py`](tools/fetch_roms.py) take them from Frodo's sources:
+
+```
+python3 tools/fetch_roms.py --out /path/to/sd/bios/c64
+```
+
+### Games
+
+Free games to start with: [wagiminator/C64-Games](https://github.com/wagiminator/C64-Games)
+(eleven original games, each as disk, cartridge, program and tape) and
+[retrobrews/c64-games](https://github.com/retrobrews/c64-games).
+
+- **Disks** (`.d64`, `.g64`, `.d71`) go in drive 8; the core types
+  `LOAD"*",8,1` once BASIC is ready, and `RUN` when the load is over. A
+  game that saves (high scores, positions) writes the disk on the card,
+  a few seconds after the drive stops and when you leave.
+- **Programs** (`.prg`, `.t64`) are put in memory as LOAD would, then RUN.
+- **Cartridges** (`.crt`: normal, Ocean, Fun Play, Super Games, System 3,
+  Dinamic, Magic Desk, Simons' BASIC, EasyFlash read-only) start by
+  themselves; they are read from the flash, so large ones fit too.
+
+## Controls
+
+| Game & Watch | C64 |
+|---|---|
+| D-pad, A | joystick in port 2, A is fire (port 1 from the pause menu) |
+| B | SPACE |
+| GAME | F1 |
+| TIME | RETURN |
+| START, SELECT (Zelda console) | RETURN, RUN/STOP |
+| PAUSE/SET | retro-go's menu |
+
+## What it does and doesn't yet
+
+- **Picture:** the 320 x 200 screen and 20 lines of border above and
+  below, 320 x 240, one to one. The side borders are left out.
+- **Sound:** the SID at 31200 Hz.
+- **Speed:** a PAL C64, 50 frames a second.
+- **Not yet:** an on-screen keyboard (games that need more keys than the
+  buttons have), tapes (`.tap`), changing disks during a game, save
+  states, the C128.
+
+## Building
+
+```
+make            # build/cbm_host: the emulation on the PC, without a window
+make test       # the console's build of it against esp32cbm's, screens and disks
+make -C port    # port/c64.bin, with Arm's toolchain (GCC_PATH=...)
+```
+
+- [`third_party/`](third_party): esp32cbm's emulation and esp32emu's 6502
+  as upstream has them ([`tools/vendor_cbm.py`](tools/vendor_cbm.py)),
+  plus [`patches/cbm-console.patch`](patches/cbm-console.patch): each
+  change behind a define that is off by default -- disks made a track at a
+  time (252 KB less for a D64), the 320 x 240 frame drawn straight into
+  the LCD, cartridges read in place.
+- [`port/`](port): the console side -- screen, sound, buttons, the heap,
+  autostart.
+- [`tests/regress.py`](tests/regress.py): what `make test` runs.
+
+## Licence
+
+GPL v2, like retro-go ([COPYING](COPYING)). esp32cbm and esp32emu are MIT,
+TLSF BSD: their licences are in `third_party/`.

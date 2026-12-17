@@ -3,7 +3,10 @@
 #   make             build/cbm_host: the emulation on the PC, without a window
 #                    (esp32cbm's desktop runner: third_party/cbm/host/host_main.c)
 #   make CROP=1      the same as the console builds it: its 320 x 240 frame
-#                    (CBM_FRAME_CROP), cartridges read in place (CBM_CART_IN_PLACE)
+#                    (CBM_FRAME_CROP), cartridges read in place (CBM_CART_IN_PLACE),
+#                    disks made a track at a time (CBM_LAZY_GCR)
+#   make test        both runners, the ROMs, then tests/regress.py: the
+#                    console's build against esp32cbm's, screens and disks
 #   make roms        build/roms: the C64's and the 1541's ROMs for the PC runs
 #                    (tools/fetch_roms.py, from Frodo's sources: not kept here)
 #   make clean
@@ -24,7 +27,7 @@ SRC := $(wildcard $(CBM)/*.c) $(CBM)/host/host_main.c \
        $(EMU)/emudbg/emudbg.c $(EMU)/emudbg/emudbg_posix.c $(EMU)/diskspace/cbm.c
 
 DEFS := -DZ80_HOST_HOOK -DM6502_HOST_HOOK -DCONFIG_Z80_TIMING_TSTATES=1 -DCONFIG_Z80_READ_SPECIAL=1
-DEFS += $(if $(filter 1,$(CROP)),-DCBM_FRAME_CROP -DCBM_CART_IN_PLACE)
+DEFS += $(if $(filter 1,$(CROP)),-DCBM_FRAME_CROP -DCBM_CART_IN_PLACE -DCBM_LAZY_GCR)
 INC := -I$(CBM)/include -I$(CBM) -I$(EMU)/z80/include -I$(EMU)/m6502/include -I$(EMU)/emudbg/include \
        -I$(EMU)/diskspace/include
 
@@ -50,7 +53,13 @@ $(BUILD)/obj/%.o: %.c $(FLAGS_STAMP)
 roms:
 	python3 tools/fetch_roms.py --out $(BUILD)/roms
 
-clean:
-	rm -rf $(BUILD)/obj $(BUILD)/cbm_host
+test:
+	$(MAKE) BUILD=build
+	$(MAKE) CROP=1 BUILD=build/crop
+	test -f build/roms/c64kernal.rom || python3 tools/fetch_roms.py --out build/roms
+	python3 tests/regress.py
 
-.PHONY: all roms clean
+clean:
+	rm -rf $(BUILD)/obj $(BUILD)/cbm_host $(BUILD)/crop
+
+.PHONY: all roms test clean
