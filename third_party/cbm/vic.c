@@ -69,6 +69,12 @@ static uint8_t s_fg[WIN_W];             /* graphics foreground (for priority, co
 static uint16_t *s_out;                 /* the frame's row, NULL outside the window */
 #ifdef CBM_FRAME_CROP
 static uint16_t s_off_frame[1];         /* s_out for a window row the frame leaves out */
+/* What each of the frames drawn into in turn holds (cbm_frame_target()):
+ * its lines' hashes and keys, so a line is skipped only if it's the same
+ * as in the frame it's drawn into
+ */
+static uint32_t *s_hash_slot[CBM_FRAME_SLOTS], *s_key_slot[CBM_FRAME_SLOTS];
+static uint8_t *s_key_border_slot[CBM_FRAME_SLOTS];
 #endif
 static int s_x;                         /* drawn up to window x */
 static uint64_t s_stall;                /* cycles of this line the CPU can't read (bit k = cycle k+1) */
@@ -984,14 +990,41 @@ void vic_write(uint8_t reg, uint8_t v)
     }
 }
 
+#ifdef CBM_FRAME_CROP
+void cbm_frame_target(uint16_t *frame, int slot)
+{
+    cbm.cfg.frame = frame;
+    s_hash = s_hash_slot[slot];
+    s_key = s_key_slot[slot];
+    s_key_border = s_key_border_slot[slot];
+}
+
+void cbm_frame_forget(int slot)
+{
+    memset(s_hash_slot[slot], 0xFF, CBM_SCREEN_HEIGHT * sizeof(uint32_t));
+    memset(s_key_slot[slot], 0, CBM_SCREEN_HEIGHT * sizeof(uint32_t));
+}
+#endif
+
 void vic_init(void)
 {
     init_masks();
+#ifdef CBM_FRAME_CROP
+    if (s_hash_slot[0] == NULL) {
+        for (int i = 0; i < CBM_FRAME_SLOTS; i++) {
+            s_hash_slot[i] = cbm_malloc(CBM_SCREEN_HEIGHT * sizeof(uint32_t));
+            s_key_slot[i] = cbm_malloc(CBM_SCREEN_HEIGHT * sizeof(uint32_t));
+            s_key_border_slot[i] = cbm_malloc(CBM_SCREEN_HEIGHT);
+        }
+        cbm_frame_target(cbm.cfg.frame, 0);
+    }
+#else
     if (s_hash == NULL) {
         s_hash = cbm_malloc(CBM_SCREEN_HEIGHT * sizeof(uint32_t));
         s_key = cbm_malloc(CBM_SCREEN_HEIGHT * sizeof(uint32_t));
         s_key_border = cbm_malloc(CBM_SCREEN_HEIGHT);
     }
+#endif
     vic_reset();
 }
 
@@ -1012,7 +1045,13 @@ void vic_reset(void)
     vic_d02f = 0xFF;
     vic_d030 = 0xFC;
     s_dirty = true;
+#ifdef CBM_FRAME_CROP
+    for (int i = 0; i < CBM_FRAME_SLOTS; i++) {
+        cbm_frame_forget(i);
+    }
+#else
     memset(s_hash, 0xFF, CBM_SCREEN_HEIGHT * sizeof(uint32_t));
     memset(s_key, 0, CBM_SCREEN_HEIGHT * sizeof(uint32_t));
+#endif
     update_irq();
 }

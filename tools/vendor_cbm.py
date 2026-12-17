@@ -35,8 +35,12 @@ patches/cbm-console.patch:
 - CBM_FRAME_CROP: a 320 x 240 frame (CBM_FRAME_W/H from x CBM_FRAME_X0,
   y CBM_FRAME_Y0 of the 400 x 300 picture) instead of the whole picture:
   the rows and columns left out are still drawn (sprite collisions) but
-  never converted. `make CROP=1` builds the PC runner that way; its
-  screenshots match that part of the whole picture's.
+  never converted. The frame can be two buffers drawn into in turn (a
+  display's front and back: cbm_frame_target()), each with its own line
+  hashes and keys, so the VIC draws straight into the LCD and a line is
+  skipped only when that buffer already holds it. `make CROP=1` builds the
+  PC runner that way, alternating two buffers; its screenshots match that
+  part of the whole picture's.
 """
 import argparse
 import os

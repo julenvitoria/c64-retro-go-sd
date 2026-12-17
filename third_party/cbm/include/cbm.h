@@ -48,6 +48,13 @@ typedef enum {
 #define CBM_FRAME_X0            40
 #define CBM_FRAME_Y0            23
 #endif
+/* Frames drawn into in turn (a display's front and back buffers): a line
+ * the same as in the frame it goes into is not drawn again, so each keeps
+ * what it holds. Between cbm_run_frame() calls only.
+ */
+#define CBM_FRAME_SLOTS         2
+void cbm_frame_target(uint16_t *frame, int slot);   /* the next frame into this one */
+void cbm_frame_forget(int slot);                    /* it was drawn over: all its lines anew */
 #else
 #define CBM_FRAME_W             CBM_SCREEN_WIDTH
 #define CBM_FRAME_H             CBM_SCREEN_HEIGHT

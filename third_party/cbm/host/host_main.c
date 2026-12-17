@@ -51,7 +51,12 @@
 #include "z80.h"
 #include "emudbg.h"
 
-static uint16_t s_frame[CBM_FRAME_W * CBM_FRAME_H];
+#ifdef CBM_FRAME_CROP
+/* drawn into in turn, as a console's two display buffers are */
+static uint16_t s_frame[CBM_FRAME_SLOTS][CBM_FRAME_W * CBM_FRAME_H];
+#else
+static uint16_t s_frame[1][CBM_FRAME_W * CBM_FRAME_H];
+#endif
 static uint16_t s_vdc[CBM_VDC_WIDTH * CBM_VDC_HEIGHT];
 
 static uint8_t *s_cfg_ram;
@@ -328,7 +333,7 @@ int main(int argc, char **argv)
         .chargen = read_file(dir, c128 ? "c128chargen.rom" : "c64chargen.rom", NULL),
         .c64_rom = c128 ? read_file(dir, "c128c64.rom", NULL) : NULL,
         .drive_rom = read_file(dir, c128 ? "1571.rom" : "1541.rom", NULL),
-        .frame = s_frame,
+        .frame = s_frame[0],
         .vdc_frame = s_vdc,
     };
     if (cfg.basic == NULL || cfg.kernal == NULL || cfg.chargen == NULL) {
@@ -389,6 +394,9 @@ int main(int argc, char **argv)
         if (f == 150 && getenv("CBM_PRG") && !cbm_program_load(getenv("CBM_PRG"), true)) {
             fprintf(stderr, "can't load %s\n", getenv("CBM_PRG"));
         }
+#ifdef CBM_FRAME_CROP
+        cbm_frame_target(s_frame[f % CBM_FRAME_SLOTS], f % CBM_FRAME_SLOTS);
+#endif
         cbm_run_frame();
         if (wav) {
             int16_t buf[1024 * 2];
