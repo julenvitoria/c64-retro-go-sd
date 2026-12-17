@@ -41,6 +41,9 @@ patches/cbm-console.patch:
   skipped only when that buffer already holds it. `make CROP=1` builds the
   PC runner that way, alternating two buffers; its screenshots match that
   part of the whole picture's.
+- CBM_NO_HOST_DIAG: vic.c's host diagnostics (CBM_VIC_DIAG, a getenv and
+  counters on every line and register write) left out of a build that is
+  neither the ESP32's nor the PC runner's.
 """
 import argparse
 import os

@@ -1,0 +1,75 @@
+# Commodore 64 as a Retro-Go SD external core.
+#
+#   make -C port            build + pack -> port/c64.bin (copy to /cores/ on the card)
+#   make -C port clean
+#
+# The emulation (../third_party/cbm, esp32cbm with patches/cbm-console.patch)
+# is built for a C64 with the console's 320 x 240 frame (CBM_FRAME_CROP) and
+# disks made a track at a time (CBM_LAZY_GCR); c64_main.c is the firmware
+# side and c64_heap.c the allocator. Rules: sdk/Makefile, the SDK vendored
+# from sylverb/game-and-watch-retro-go-sd external_cores (sdk/SDK_VERSION),
+# the same snapshot tic80-retro-go-sd and gmrunner-retro-go-sd ship.
+
+CORE_NAME  := c64
+CORE_ENTRY := app_main
+
+CBM := ../third_party/cbm
+EMU := ../third_party/esp32emu
+
+CORE_C_SOURCES := \
+c64_main.c \
+c64_heap.c \
+c64_libc.c \
+diskspace_cbm.c \
+$(wildcard $(CBM)/*.c) \
+$(EMU)/m6502/m6502.c $(EMU)/m6502/m6502_dbg.c \
+$(EMU)/z80/z80.c $(EMU)/z80/z80_dbg.c
+
+CORE_C_INCLUDES = -I$(CBM)/include -I$(CBM) -I$(EMU)/m6502/include -I$(EMU)/z80/include \
+-I$(EMU)/emudbg/include -I$(EMU)/diskspace/include
+
+# COVERFLOW and the cheat fields must match the release firmware's layout of
+# retro_emulator_file_t (ACTIVE_FILE). The heap is ours (c64_heap.c).
+CORE_C_DEFS := \
+-DCOVERFLOW=1 \
+-DCHEAT_CODES=1 \
+-DMAX_CHEAT_CODES=13 \
+-DGW_CORE_BRIDGE_DISABLE_SDK_MALLOC \
+-DEMUDBG_OFF \
+-DCBM_FRAME_CROP -DCBM_LAZY_GCR -DCBM_NO_HOST_DIAG \
+-DCONFIG_Z80_TIMING_TSTATES=1 -DCONFIG_Z80_READ_SPECIAL=1 \
+-DNDEBUG \
+-std=gnu11 \
+$(EXTRA_DEFS)
+
+OPT := -O2
+
+CORE_LDLIBS := -lm
+
+GNW_CORE_SDK := sdk
+BUILD_DIR := build
+
+include $(GNW_CORE_SDK)/Makefile
+
+PACKED_BIN := c64.bin
+PAD_LOGO := assets/pad.png
+HEADER_LOGO := assets/header.png
+CORE_VERSION ?= $(shell git describe --tags --dirty 2>/dev/null || cat VERSION 2>/dev/null || echo NOTAG)
+
+.PHONY: pack
+pack: $(TARGET_BIN) $(PAD_LOGO) $(HEADER_LOGO)
+	$(V)$(ECHO) [ PACK CORE ] $(PACKED_BIN)
+	$(V)python3 $(GNW_CORE_SDK)/tools/pack_core.py \
+		--elf $(TARGET_ELF) --bin $(TARGET_BIN) \
+		--system-name "Commodore 64" --dirname c64 \
+		--extensions "d64 g64 d71 prg t64 crt" \
+		--core-name "C64" \
+		--version "$(CORE_VERSION)" \
+		--pad-logo $(PAD_LOGO) \
+		--header-logo $(HEADER_LOGO) \
+		--out $(PACKED_BIN)
+
+all: pack
+
+clean::
+	$(V)rm -f $(PACKED_BIN)

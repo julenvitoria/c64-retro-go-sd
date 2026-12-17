@@ -413,10 +413,33 @@ index 59be045..40a7e18 100644
  #define CBM_VDC_HEIGHT          200
  #define CBM_SCREEN_HZ           50
 diff --git a/third_party/cbm/vic.c b/third_party/cbm/vic.c
-index b9c7426..f93e5cf 100644
+index b9c7426..573a019 100644
 --- a/third_party/cbm/vic.c
 +++ b/third_party/cbm/vic.c
-@@ -67,6 +67,15 @@ static uint8_t s_pix[WIN_W] __attribute__((aligned(4)));
+@@ -19,6 +19,13 @@
+ #include <string.h>
+ #include "cbm_internal.h"
+ 
++/* The host's diagnostics (CBM_VIC_DIAG); CBM_NO_HOST_DIAG leaves them out
++ * of a build that isn't the ESP32's either (a console's)
++ */
++#if !defined(ESP_PLATFORM) && !defined(CBM_NO_HOST_DIAG)
++#define VIC_HOST_DIAG
++#endif
++
+ #define WIN_W           CBM_SCREEN_WIDTH        /* 400 */
+ #define WIN_X0          (-16)                   /* X at window x 0 */
+ #define WIN_Y0          8                       /* raster line at window y 0 */
+@@ -50,7 +57,7 @@ static uint8_t s_mc[8], s_mcbase[8];
+ static bool s_dma[8], s_disp[8], s_yff[8];
+ static uint32_t s_sdata[8];             /* 24 bits fetched for this line */
+ static uint8_t s_sline;                 /* sprites drawn on this line */
+-#ifndef ESP_PLATFORM
++#ifdef VIC_HOST_DIAG
+ /* Host-only: CBM_VIC_DIAG=<frame> samples (kept out of the board build). */
+ static int s_badline_count;
+ static int s_d011_bl;
+@@ -67,6 +74,15 @@ static uint8_t s_pix[WIN_W] __attribute__((aligned(4)));
  static uint32_t *s_hash;                /* of each line as last written (PSRAM) */
  static uint8_t s_fg[WIN_W];             /* graphics foreground (for priority, collisions) */
  static uint16_t *s_out;                 /* the frame's row, NULL outside the window */
@@ -432,7 +455,7 @@ index b9c7426..f93e5cf 100644
  static int s_x;                         /* drawn up to window x */
  static uint64_t s_stall;                /* cycles of this line the CPU can't read (bit k = cycle k+1) */
  
-@@ -513,10 +522,15 @@ static void commit_line(void)
+@@ -513,10 +529,15 @@ static void commit_line(void)
      if (s_out == NULL) {
          return;
      }
@@ -450,7 +473,7 @@ index b9c7426..f93e5cf 100644
          h = (h ^ w[i]) * 16777619u;
      }
      if (h == s_hash[y]) {
-@@ -524,9 +538,9 @@ static void commit_line(void)
+@@ -524,9 +545,9 @@ static void commit_line(void)
      }
      s_hash[y] = h;
      /* Advance both pointers; avoid recomputing the output index per pair. */
@@ -462,7 +485,41 @@ index b9c7426..f93e5cf 100644
      while (p < end) {
          o[0] = s_rgb[p[0]] | ((uint32_t)s_rgb[p[1]] << 16);
          o[1] = s_rgb[p[2]] | ((uint32_t)s_rgb[p[3]] << 16);
-@@ -710,7 +724,13 @@ void vic_line_start(int line)
+@@ -654,7 +675,7 @@ static void badline_maybe_from_d011(void)
+         return;                         /* already fetching this line */
+     }
+     s_badline = true;
+-#ifndef ESP_PLATFORM
++#ifdef VIC_HOST_DIAG
+     s_badline_count++;
+     s_d011_bl++;
+ #endif
+@@ -682,7 +703,7 @@ void vic_line_start(int line)
+             }
+         }
+     }
+-#ifndef ESP_PLATFORM
++#ifdef VIC_HOST_DIAG
+     if (line == 0) {
+         s_badline_count = 0;
+         s_d011_bl = 0;
+@@ -692,13 +713,13 @@ void vic_line_start(int line)
+     s_badline = badline_condition();
+     s_vc = s_vcbase;
+     if (s_badline) {
+-#ifndef ESP_PLATFORM
++#ifdef VIC_HOST_DIAG
+         s_badline_count++;
+ #endif
+         badline_fetch();
+     }
+     make_stalls();
+-#ifndef ESP_PLATFORM
++#ifdef VIC_HOST_DIAG
+     if (line == 100) {                  /* Padua logo mid-height */
+         s_diag_d011 = r[0x11];
+         s_diag_d016 = r[0x16];
+@@ -710,7 +731,13 @@ void vic_line_start(int line)
      }
  #endif
      int y = line - WIN_Y0;
@@ -476,7 +533,43 @@ index b9c7426..f93e5cf 100644
      s_x = 0;
  }
  
-@@ -970,14 +990,41 @@ void vic_write(uint8_t reg, uint8_t v)
+@@ -759,7 +786,7 @@ void vic_line_end(void)
+     } else if (s_line == (rsel ? 51 : 55) && (r[0x11] & 0x10)) {
+         s_vborder = false;
+     }
+-#ifndef ESP_PLATFORM
++#ifdef VIC_HOST_DIAG
+     /* Sample after the CPU finished the line (raster IRQs have run). */
+     if (s_line < 312) {
+         s_diag_bg1[s_line] = r[0x22] & 15;
+@@ -809,7 +836,7 @@ void vic_frame_end(void)
+         s_dirty = false;
+         s_sig++;
+     }
+-#ifndef ESP_PLATFORM
++#ifdef VIC_HOST_DIAG
+     /* Host: CBM_VIC_DIAG=<frame> prints one sample of VIC state */
+     {
+         static int want = -2;
+@@ -921,7 +948,7 @@ void vic_write(uint8_t reg, uint8_t v)
+         break;
+     case 0x12:
+         r[0x12] = v;
+-#ifndef ESP_PLATFORM
++#ifdef VIC_HOST_DIAG
+         s_diag_w12++;
+ #endif
+         raster_compare();
+@@ -953,7 +980,7 @@ void vic_write(uint8_t reg, uint8_t v)
+         break;
+     default:
+         if (reg < 0x2F) {
+-#ifndef ESP_PLATFORM
++#ifdef VIC_HOST_DIAG
+             if (reg == 0x22) {
+                 s_diag_w22++;
+             } else if (reg == 0x23) {
+@@ -970,14 +997,41 @@ void vic_write(uint8_t reg, uint8_t v)
      }
  }
  
@@ -518,7 +611,7 @@ index b9c7426..f93e5cf 100644
      vic_reset();
  }
  
-@@ -998,7 +1045,13 @@ void vic_reset(void)
+@@ -998,7 +1052,13 @@ void vic_reset(void)
      vic_d02f = 0xFF;
      vic_d030 = 0xFC;
      s_dirty = true;

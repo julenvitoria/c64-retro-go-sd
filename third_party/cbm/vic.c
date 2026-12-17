@@ -19,6 +19,13 @@
 #include <string.h>
 #include "cbm_internal.h"
 
+/* The host's diagnostics (CBM_VIC_DIAG); CBM_NO_HOST_DIAG leaves them out
+ * of a build that isn't the ESP32's either (a console's)
+ */
+#if !defined(ESP_PLATFORM) && !defined(CBM_NO_HOST_DIAG)
+#define VIC_HOST_DIAG
+#endif
+
 #define WIN_W           CBM_SCREEN_WIDTH        /* 400 */
 #define WIN_X0          (-16)                   /* X at window x 0 */
 #define WIN_Y0          8                       /* raster line at window y 0 */
@@ -50,7 +57,7 @@ static uint8_t s_mc[8], s_mcbase[8];
 static bool s_dma[8], s_disp[8], s_yff[8];
 static uint32_t s_sdata[8];             /* 24 bits fetched for this line */
 static uint8_t s_sline;                 /* sprites drawn on this line */
-#ifndef ESP_PLATFORM
+#ifdef VIC_HOST_DIAG
 /* Host-only: CBM_VIC_DIAG=<frame> samples (kept out of the board build). */
 static int s_badline_count;
 static int s_d011_bl;
@@ -668,7 +675,7 @@ static void badline_maybe_from_d011(void)
         return;                         /* already fetching this line */
     }
     s_badline = true;
-#ifndef ESP_PLATFORM
+#ifdef VIC_HOST_DIAG
     s_badline_count++;
     s_d011_bl++;
 #endif
@@ -696,7 +703,7 @@ void vic_line_start(int line)
             }
         }
     }
-#ifndef ESP_PLATFORM
+#ifdef VIC_HOST_DIAG
     if (line == 0) {
         s_badline_count = 0;
         s_d011_bl = 0;
@@ -706,13 +713,13 @@ void vic_line_start(int line)
     s_badline = badline_condition();
     s_vc = s_vcbase;
     if (s_badline) {
-#ifndef ESP_PLATFORM
+#ifdef VIC_HOST_DIAG
         s_badline_count++;
 #endif
         badline_fetch();
     }
     make_stalls();
-#ifndef ESP_PLATFORM
+#ifdef VIC_HOST_DIAG
     if (line == 100) {                  /* Padua logo mid-height */
         s_diag_d011 = r[0x11];
         s_diag_d016 = r[0x16];
@@ -779,7 +786,7 @@ void vic_line_end(void)
     } else if (s_line == (rsel ? 51 : 55) && (r[0x11] & 0x10)) {
         s_vborder = false;
     }
-#ifndef ESP_PLATFORM
+#ifdef VIC_HOST_DIAG
     /* Sample after the CPU finished the line (raster IRQs have run). */
     if (s_line < 312) {
         s_diag_bg1[s_line] = r[0x22] & 15;
@@ -829,7 +836,7 @@ void vic_frame_end(void)
         s_dirty = false;
         s_sig++;
     }
-#ifndef ESP_PLATFORM
+#ifdef VIC_HOST_DIAG
     /* Host: CBM_VIC_DIAG=<frame> prints one sample of VIC state */
     {
         static int want = -2;
@@ -941,7 +948,7 @@ void vic_write(uint8_t reg, uint8_t v)
         break;
     case 0x12:
         r[0x12] = v;
-#ifndef ESP_PLATFORM
+#ifdef VIC_HOST_DIAG
         s_diag_w12++;
 #endif
         raster_compare();
@@ -973,7 +980,7 @@ void vic_write(uint8_t reg, uint8_t v)
         break;
     default:
         if (reg < 0x2F) {
-#ifndef ESP_PLATFORM
+#ifdef VIC_HOST_DIAG
             if (reg == 0x22) {
                 s_diag_w22++;
             } else if (reg == 0x23) {

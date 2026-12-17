@@ -1,0 +1,572 @@
+/* Commodore 64 on the Game & Watch: the Retro-Go SD external core.
+
+   The firmware loads this core into RAM_EMU and calls app_main(); the game
+   is the selected file in /roms/c64: a disk (.d64 .g64 .d71, drive 8, then
+   LOAD"*",8,1 and RUN typed), a program (.prg .t64, put in memory as LOAD
+   would, then RUN) or a cartridge (.crt, which starts itself). The C64's
+   ROMs come from /bios/c64 (see README: they are not part of this core).
+
+   Screen: the VIC-II draws its 320 x 240 middle (the 320 x 200 and 20 lines
+   of border above and below: CBM_FRAME_CROP) straight into the LCD's back
+   buffer as the raster goes, a line only when it differs from what that
+   buffer holds (cbm_frame_target: each buffer keeps its own line hashes).
+   Whatever else draws into a buffer (the pause menu, the volume bar) makes
+   it forget them (cbm_frame_forget).
+   Sound: the SID at 30789 Hz (32 cycles a sample), resampled to 31200 Hz,
+   the firmware's nearest rate, into a ring its DMA interrupt plays from; the
+   loop waits while three frames of sound are queued, which paces it at the
+   PAL C64's 50.125 frames a second.
+   Disks the game writes to are written back to the card when the drive has
+   been quiet for a few seconds, and on leaving. */
+#include <stdint.h>
+#include <stdbool.h>
+#include <string.h>
+#include <stdio.h>
+#include <ctype.h>
+
+#include "common.h"
+#include "gw_lcd.h"
+#include "gw_audio.h"
+#include "rom_manager.h"
+#include "odroid_system.h"
+#include "odroid_overlay.h"
+#include "odroid_settings.h"
+#include "odroid_sdcard.h"
+#include "gw_malloc.h"
+#include "gw_core_bridge.h"
+
+#include "cbm.h"
+#include "c64_heap.h"
+
+#define APP_ID          1           /* APPID_CORE */
+#define SAMPLE_RATE     31200
+#define FRAME_HZ        50
+#define FRAME_SAMPLES   (SAMPLE_RATE / FRAME_HZ)
+#define LCD_W           GW_LCD_WIDTH
+#define LCD_H           GW_LCD_HEIGHT
+#define RAM_RESERVE     (8 * 1024)
+#define AHB_LEAVE       (24 * 1024)
+#define DTCM_HEAP_MAX   (128 * 1024)
+#define AHB_HEAP_MAX    (96 * 1024)
+#define ROM_DIR         "/bios/c64"
+
+#if CBM_FRAME_W != 320 || CBM_FRAME_H != 240
+#error "the core draws a 320 x 240 frame (CBM_FRAME_CROP)"
+#endif
+
+/* Read by a probe (probe.py --watch): how far start-up got, frames run */
+volatile uint32_t c64_stage, c64_frames;
+volatile uint32_t c64_heap_size, c64_heap_used, c64_heap_peak;
+volatile uint32_t c64_cyc_mean, c64_cyc_max;    /* DWT cycles of a frame's emulation, last 64 frames */
+volatile uint32_t c64_snd_under;                /* samples the DMA found the ring without */
+volatile uint32_t c64_autostart;                /* the autostart's step (AUTO_*) */
+enum { ST_ENTRY = 1, ST_HEAP, ST_ROMS, ST_INIT, ST_LOADED, ST_RUNNING, ST_FAILED = 0xDEAD };
+
+static void fail(const char *what, const char *detail);
+
+/* ------------------------------------------------------------------- video */
+
+static uint16_t *buffers[CBM_FRAME_SLOTS];  /* the LCD's buffers, as met */
+static bool forget[CBM_FRAME_SLOTS];        /* drawn over since the VIC drew it */
+static uint16_t *drawn;                     /* the buffer the last frame went into */
+
+static int slot_of(uint16_t *fb)
+{
+    for (int i = 0; i < CBM_FRAME_SLOTS; i++) {
+        if (buffers[i] == fb) return i;
+        if (!buffers[i]) {
+            buffers[i] = fb;
+            forget[i] = true;
+            return i;
+        }
+    }
+    return 0;
+}
+
+static void wait_swap(void)
+{
+    uint32_t t0 = HAL_GetTick();
+    while (lcd_is_swap_pending()) {
+        wdog_refresh();
+        if (HAL_GetTick() - t0 >= 100) break;
+        cpumon_sleep();
+    }
+}
+
+/* the next frame into the back buffer, once a pending swap is done (until
+   the vblank the buffer is still on the glass) */
+static void frame_begin(void)
+{
+    wait_swap();
+    uint16_t *fb = lcd_get_active_buffer();
+    int s = slot_of(fb);
+    if (forget[s]) {
+        cbm_frame_forget(s);
+        forget[s] = false;
+    }
+    cbm_frame_target(fb, s);
+}
+
+/* the in-game overlay over the frame: while the volume or brightness bar
+   shows, that buffer's lines are not what the VIC drew. The FPS counter and
+   the low battery warning can't be seen from here (the firmware does not
+   export the setting): each buffer is drawn whole every two seconds, which
+   clears what they leave when they go */
+#define REFRESH_FRAMES  (2 * FRAME_HZ)
+
+static void frame_end(void)
+{
+    uint16_t *fb = lcd_get_active_buffer();
+    drawn = fb;
+    if (common_emu_state.overlay != INGAME_OVERLAY_NONE) forget[slot_of(fb)] = true;
+    common_ingame_overlay();
+    lcd_swap();
+    static uint32_t n;
+    if (++n % REFRESH_FRAMES < CBM_FRAME_SLOTS) forget[n % REFRESH_FRAMES] = true;
+}
+
+/* the pause menu repaints over the last frame: put it in the back buffer;
+   both buffers are drawn over */
+static void repaint(void)
+{
+    uint16_t *fb = lcd_get_active_buffer();
+    if (drawn && drawn != fb) memcpy(fb, drawn, LCD_W * LCD_H * sizeof(uint16_t));
+    for (int i = 0; i < CBM_FRAME_SLOTS; i++) forget[i] = true;
+}
+
+static void *screenshot(void)
+{
+    repaint();
+    return lcd_get_active_buffer();
+}
+
+/* ------------------------------------------------------------------- sound */
+
+#define RING 4096                           /* samples, a power of two: 131 ms */
+#define QUEUE 3                             /* frames of sound queued at most */
+static int16_t ring[RING];
+static volatile uint16_t ring_head, ring_tail;
+static uint32_t snd_edges;
+static uint16_t snd_tail;
+
+static int ring_fill(void) { return (ring_head - ring_tail) & (RING - 1); }
+
+static void audio_restart(void)
+{
+    common_emu_state.frame_time_10us = (int16_t)(100000 / FRAME_HZ);
+    audio_stop_playing();
+    audio_clear_buffers();
+    audio_start_playing((uint16_t)FRAME_SAMPLES);
+    pcm_attach(ring, RING, &ring_head, &ring_tail);
+    pcm_audio_enable(1);
+    snd_edges = dma_counter;
+    snd_tail = ring_tail;
+}
+
+static void audio_release(void)
+{
+    pcm_audio_enable(0);
+    audio_stop_playing();
+}
+
+/* The SID's samples, 30789 a second, at 31200: each output sample is
+   interpolated between the two input samples around it. Time is counted in
+   units of 1 / (30789 * 31200) s: an input sample lasts 31200 of them, an
+   output sample 30789; phase is how far the next output sample is past the
+   previous input sample. */
+static int16_t rs_prev;
+static uint32_t rs_phase;
+
+static void audio_submit(void)
+{
+    static int vol, muted;
+    if ((c64_frames & 3) == 0 || c64_frames < 4) {
+        muted = common_emu_sound_loop_is_muted();
+        vol = common_emu_sound_get_volume();
+    }
+    /* muted: played at volume 0, never with play = 0 -- the firmware then
+       writes silence without taking from the ring, and the pacing waited
+       out its timeout every few frames (gmrunner's lesson) */
+    pcm_audio_set(muted ? 0 : vol, 1);
+    pcm_audio_enable(1);
+    {
+        uint32_t e = dma_counter;
+        uint16_t tl = ring_tail;
+        int due = (int)(e - snd_edges) * FRAME_SAMPLES;
+        int took = (tl - snd_tail) & (RING - 1);
+        if (due > took && !muted && c64_frames > 8 && (int)(e - snd_edges) <= QUEUE + 4)
+            c64_snd_under += (uint32_t)(due - took);
+        snd_edges = e;
+        snd_tail = tl;
+    }
+    static int16_t in[2 * 256];             /* stereo: the SID in both channels */
+    uint16_t h = ring_head;
+    int n;
+    while ((n = cbm_audio_render(in, 256)) > 0) {
+        for (int k = 0; k < n; k++) {
+            int x = in[2 * k], p = rs_prev;
+            while (rs_phase < SAMPLE_RATE) {
+                if (((h + 1) & (RING - 1)) != ring_tail) {  /* (a full ring drops the sample) */
+                    ring[h] = (int16_t)(p + (x - p) * (int32_t)rs_phase / SAMPLE_RATE);
+                    h = (uint16_t)((h + 1) & (RING - 1));
+                }
+                rs_phase += CBM_AUDIO_HZ;
+            }
+            rs_phase -= SAMPLE_RATE;
+            rs_prev = (int16_t)x;
+        }
+    }
+    __asm__ volatile("" ::: "memory");      /* the samples before the head that shows them */
+    ring_head = h;
+}
+
+/* the frame's pacing: no more than QUEUE frames of sound queued; a DMA that
+   stands still 200 ms is started again (gmrunner's lesson: the wait must not
+   be endless, or the watchdog resets the console) */
+static void audio_pace(void)
+{
+    uint32_t t0 = HAL_GetTick();
+    while (ring_fill() > (QUEUE - 1) * FRAME_SAMPLES) {
+        uint32_t d = dma_counter;
+        while (dma_counter == d) {
+            wdog_refresh();
+            if (HAL_GetTick() - t0 > 200) {
+                ring_head = ring_tail;
+                audio_restart();
+                return;
+            }
+            cpumon_sleep();
+        }
+    }
+}
+
+/* ------------------------------------------------------------------- input */
+
+/* D-pad and A: the joystick (port 2, or 1 from the pause menu). B: SPACE.
+   GAME: F1. TIME: RETURN. On the Zelda console START is RETURN too and
+   SELECT is RUN/STOP. PAUSE/SET stays the firmware's menu. */
+static int joy_port = 2;
+
+enum { KEY_RETURN = 1, KEY_F1 = 4, KEY_SPACE = 60, KEY_RUN_STOP = 63 };
+
+static void input(const odroid_gamepad_state_t *joy)
+{
+    uint8_t bits = 0;
+    if (joy->values[ODROID_INPUT_UP])    bits |= CBM_JOY_UP;
+    if (joy->values[ODROID_INPUT_DOWN])  bits |= CBM_JOY_DOWN;
+    if (joy->values[ODROID_INPUT_LEFT])  bits |= CBM_JOY_LEFT;
+    if (joy->values[ODROID_INPUT_RIGHT]) bits |= CBM_JOY_RIGHT;
+    if (joy->values[ODROID_INPUT_A])     bits |= CBM_JOY_FIRE;
+    static uint8_t last_bits = 0xFF;
+    static int last_port;
+    if (bits != last_bits || joy_port != last_port) {
+        if (joy_port != last_port && last_port) cbm_joystick(last_port, 0);
+        cbm_joystick(joy_port, bits);
+        last_bits = bits;
+        last_port = joy_port;
+    }
+    static const struct { uint8_t button, key; } keys[] = {
+        { ODROID_INPUT_B, KEY_SPACE },
+        { ODROID_INPUT_START, KEY_F1 },     /* GAME */
+        { ODROID_INPUT_SELECT, KEY_RETURN },/* TIME */
+        { ODROID_INPUT_X, KEY_RETURN },     /* Zelda START */
+        { ODROID_INPUT_Y, KEY_RUN_STOP },   /* Zelda SELECT */
+    };
+    static bool down[sizeof keys / sizeof keys[0]];
+    for (unsigned i = 0; i < sizeof keys / sizeof keys[0]; i++) {
+        bool d = joy->values[keys[i].button] != 0;
+        if (d != down[i]) {
+            cbm_key(keys[i].key, d);
+            down[i] = d;
+        }
+    }
+}
+
+static char joy_value[8];
+
+static bool joy_port_cb(odroid_dialog_choice_t *option, odroid_dialog_event_t event, uint32_t repeat)
+{
+    (void)repeat;
+    if (event == ODROID_DIALOG_PREV || event == ODROID_DIALOG_NEXT || event == ODROID_DIALOG_ENTER)
+        joy_port = joy_port == 2 ? 1 : 2;
+    snprintf(option->value, 8, "Port %d", joy_port);
+    return false;
+}
+
+/* ------------------------------------------------------------- the game file */
+
+enum { KIND_DISK, KIND_PROGRAM, KIND_CART };
+
+static bool has_ext(const char *path, const char *ext)
+{
+    size_t n = strlen(path), m = strlen(ext);
+    if (n < m) return false;
+    for (size_t i = 0; i < m; i++)
+        if (tolower((unsigned char)path[n - m + i]) != ext[i]) return false;
+    return true;
+}
+
+static int kind_of(const char *path)
+{
+    if (has_ext(path, ".d64") || has_ext(path, ".g64") || has_ext(path, ".d71")) return KIND_DISK;
+    if (has_ext(path, ".crt")) return KIND_CART;
+    return KIND_PROGRAM;
+}
+
+/* Autostart: wait for BASIC's READY (the KERNAL waiting for a key, at
+   $E5CD-$E5D4), then a disk gets LOAD"*",8,1 typed, and RUN once the load
+   is over and BASIC waits again (a program that starts itself never comes
+   back there); a program is put in memory and RUN. */
+enum { AUTO_BOOT = 1, AUTO_LOADING, AUTO_DONE };
+static int game_kind;
+static const char *game_path;
+static int auto_quiet;
+
+static bool basic_waiting(void)
+{
+    cbm_status_t s;
+    cbm_get_status(&s);
+    return s.pc >= 0xE5CD && s.pc <= 0xE5D5 && !cbm_typing();
+}
+
+static void autostart(void)
+{
+    switch (c64_autostart) {
+    case AUTO_BOOT:
+        if (!basic_waiting()) return;
+        if (game_kind == KIND_DISK) {
+            cbm_type("load\"*\",8,1\n");
+            auto_quiet = 0;
+            c64_autostart = AUTO_LOADING;
+        } else {
+            if (!cbm_program_load(game_path, true)) fail("cannot load", game_path);
+            c64_autostart = AUTO_DONE;
+        }
+        return;
+    case AUTO_LOADING:
+        /* waiting again, the drive quiet, for a second */
+        if (basic_waiting()) {
+            cbm_disk_status_t d;
+            cbm_disk_status(&d);
+            auto_quiet = d.motor[0] ? 0 : auto_quiet + 1;
+        } else {
+            auto_quiet = 0;
+        }
+        if (auto_quiet >= FRAME_HZ) {
+            cbm_type("run\n");
+            c64_autostart = AUTO_DONE;
+        }
+        return;
+    default:
+        return;
+    }
+}
+
+/* Disks written to by the game go back to the card once the drive has been
+   quiet for 3 seconds */
+static void disk_flush_when_quiet(bool now)
+{
+    static int quiet;
+    if (!cbm_disk_dirty()) {
+        quiet = 0;
+        return;
+    }
+    cbm_disk_status_t d;
+    cbm_disk_status(&d);
+    quiet = d.motor[0] || d.motor[1] ? 0 : quiet + 1;
+    if (now || quiet >= 3 * FRAME_HZ) {
+        cbm_disk_flush();
+        quiet = 0;
+    }
+}
+
+/* ------------------------------------------------------------------ the ROMs */
+
+/* Each ROM under the names it usually goes by (VICE's among them) */
+static const char *const rom_basic[] = { "basic.rom", "c64basic.rom", "basic", "basic.901226-01.bin",
+                                         "basic-901226-01.bin", NULL };
+static const char *const rom_kernal[] = { "kernal.rom", "c64kernal.rom", "kernal", "kernal.901227-03.bin",
+                                          "kernal-901227-03.bin", NULL };
+static const char *const rom_chargen[] = { "chargen.rom", "c64chargen.rom", "chargen", "characters.rom",
+                                           "characters.901225-01.bin", "chargen-901225-01.bin", NULL };
+static const char *const rom_1541[] = { "1541.rom", "dos1541", "dos1541.rom", "1541-ii.rom", "dos1541ii",
+                                        "1541-II.251968-03.bin", "dos1541-325302-01+901229-05.bin", NULL };
+
+static uint8_t *load_rom(const char *const *names, size_t size)
+{
+    char path[96];
+    for (int i = 0; names[i]; i++) {
+        snprintf(path, sizeof path, ROM_DIR "/%s", names[i]);
+        FILE *f = fopen(path, "rb");
+        if (!f) continue;
+        uint8_t *p = malloc(size);
+        size_t n = p ? fread(p, 1, size, f) : 0;
+        fclose(f);
+        if (n == size) return p;
+        free(p);
+    }
+    return NULL;
+}
+
+/* ------------------------------------------------------ firmware callbacks */
+
+static bool no_state(const char *path) { (void)path; return false; }
+
+static void core_shutdown(void)
+{
+    if (c64_stage == ST_RUNNING) disk_flush_when_quiet(true);
+}
+
+static void sleep_wake(void)
+{
+    odroid_audio_init(SAMPLE_RATE);
+    audio_restart();
+}
+
+/* ------------------------------------------------------------------ errors */
+
+static void fail(const char *what, const char *detail)
+{
+    c64_stage = ST_FAILED;
+    audio_release();
+    printf("c64: %s %s\n", what, detail ? detail : "");
+    gw_firmware_abi()->draw_error_screen("C64", what, detail ? detail : "");
+    lcd_swap();
+    for (;;) {
+        wdog_refresh();
+        odroid_gamepad_state_t joy;
+        odroid_input_read_gamepad(&joy);
+        if (joy.values[ODROID_INPUT_B] || joy.values[ODROID_INPUT_POWER])
+            odroid_system_switch_app(0);
+        HAL_Delay(20);
+    }
+}
+
+/* -------------------------------------------------------------------- main */
+
+/* A block for the heap with its start rounded up and its end down to 4 KB,
+   and no more than cap */
+static void *heap_block(void *p, size_t n, size_t cap, size_t *out)
+{
+    *out = 0;
+    if (!p) return NULL;
+    uintptr_t a = ((uintptr_t)p + 4095) & ~(uintptr_t)4095, e = ((uintptr_t)p + n) & ~(uintptr_t)4095;
+    if (e <= a) return NULL;
+    *out = e - a < cap ? e - a : cap;
+    return (void *)a;
+}
+
+static void heap_setup(void)
+{
+    ram_start = (uint32_t)&__CORE_BSS_END__;
+    size_t avail = ram_get_free_size();
+    size_t heap_n = avail > RAM_RESERVE ? avail - RAM_RESERVE : 0;
+    void *heap_mem = heap_n ? heap_block(ram_malloc(heap_n), heap_n, SIZE_MAX, &heap_n) : NULL;
+    if (!heap_mem || !c64_heap_init(heap_mem, heap_n)) fail("no memory for the heap", NULL);
+    size_t dn = dtc_get_free_size(), an = ahb_get_free_size(), dtc_n = 0, ahb_n = 0;
+    if (dn > 16 * 1024) {
+        dtc_n = dn - 2 * 1024;
+        void *p = heap_block(dtc_malloc(dtc_n), dtc_n, DTCM_HEAP_MAX, &dtc_n);
+        if (!c64_heap_add(p, dtc_n)) dtc_n = 0;
+    }
+    if (an > AHB_LEAVE + 16 * 1024) {
+        ahb_n = an - AHB_LEAVE;
+        void *p = heap_block(ahb_malloc(ahb_n), ahb_n, AHB_HEAP_MAX, &ahb_n);
+        if (!c64_heap_add(p, ahb_n)) ahb_n = 0;
+    }
+    c64_heap_size = (uint32_t)(heap_n + dtc_n + ahb_n);
+    printf("c64: heap %u KB + DTCM %u KB (of %u free) + AHB %u KB (of %u free)\n", (unsigned)(heap_n >> 10),
+           (unsigned)(dtc_n >> 10), (unsigned)(dn >> 10), (unsigned)(ahb_n >> 10), (unsigned)(an >> 10));
+}
+
+void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
+{
+    (void)load; (void)save_slot;
+    start_paused = 0;                        /* no save states: nothing to hold still for */
+    gw_core_bridge_init();
+    c64_stage = ST_ENTRY;
+
+    common_emu_state.pause_after_frames = 0;
+    odroid_system_init(APP_ID, SAMPLE_RATE);
+    odroid_system_emu_init(&no_state, &no_state, &screenshot, &core_shutdown, &sleep_wake, NULL, NULL);
+    lcd_clear_buffers();
+    heap_setup();
+    c64_stage = ST_HEAP;
+
+    if (!ACTIVE_FILE || !ACTIVE_FILE->path[0]) fail("no game selected", NULL);
+    game_path = ACTIVE_FILE->path;
+    game_kind = kind_of(game_path);
+
+    cbm_config_t cfg = {
+        .model = CBM_MODEL_C64,
+        .ram = malloc(64 * 1024),
+        .basic = load_rom(rom_basic, 8192),
+        .kernal = load_rom(rom_kernal, 8192),
+        .chargen = load_rom(rom_chargen, 4096),
+        .drive_rom = game_kind == KIND_DISK ? load_rom(rom_1541, 16384) : NULL,
+        .frame = lcd_get_active_buffer(),
+    };
+    if (!cfg.ram) fail("out of memory", "for the C64's RAM");
+    if (!cfg.basic || !cfg.kernal || !cfg.chargen)
+        fail("C64 ROMs missing", ROM_DIR ": basic.rom, kernal.rom, chargen.rom");
+    if (game_kind == KIND_DISK && !cfg.drive_rom) fail("1541 ROM missing", ROM_DIR ": 1541.rom");
+    c64_stage = ST_ROMS;
+
+    slot_of(cfg.frame);
+    if (!cbm_init(&cfg)) fail("out of memory", "for the emulation");
+    cbm_audio_enable(true);
+    c64_stage = ST_INIT;
+
+    if (game_kind == KIND_DISK && !cbm_disk_insert(0, game_path)) fail("cannot read the disk", game_path);
+    if (game_kind == KIND_CART && !cbm_cart_insert(game_path)) fail("cannot use the cartridge", game_path);
+    c64_autostart = game_kind == KIND_CART ? AUTO_DONE : AUTO_BOOT;
+    c64_stage = ST_LOADED;
+    {
+        size_t s, u, p;
+        c64_heap_stats(&s, &u, &p);
+        printf("c64: %s, %u KB of %u KB in use\n", ACTIVE_FILE->name, (unsigned)(u >> 10), (unsigned)(s >> 10));
+    }
+
+    audio_restart();
+    snprintf(joy_value, sizeof joy_value, "Port %d", joy_port);
+    c64_stage = ST_RUNNING;
+    common_emu_enable_dwt_cycles();
+    for (;;) {
+        wdog_refresh();
+        common_emu_frame_loop();
+        odroid_gamepad_state_t joy;
+        odroid_input_read_gamepad(&joy);
+        odroid_dialog_choice_t options[] = {
+            { 100, "Joystick", joy_value, 1, &joy_port_cb },
+            ODROID_DIALOG_CHOICE_LAST,
+        };
+        common_emu_input_loop(&joy, options, &repaint);
+        input(&joy);
+        autostart();
+
+        frame_begin();
+        uint32_t c0 = common_emu_get_dwt_cycles();
+        cbm_run_frame();
+        uint32_t c1 = common_emu_get_dwt_cycles();
+        frame_end();
+        audio_submit();
+        disk_flush_when_quiet(false);
+        c64_frames++;
+        {
+            static uint32_t sum, top, k;
+            uint32_t c = c1 - c0;
+            sum += c;
+            if (c > top) top = c;
+            if (++k == 64) {
+                c64_cyc_mean = sum / 64;
+                c64_cyc_max = top;
+                sum = top = k = 0;
+                size_t hs, hu, hp;
+                c64_heap_stats(&hs, &hu, &hp);
+                c64_heap_used = (uint32_t)hu;
+                c64_heap_peak = (uint32_t)hp;
+            }
+        }
+        audio_pace();
+    }
+}
