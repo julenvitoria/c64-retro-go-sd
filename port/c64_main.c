@@ -196,6 +196,7 @@ static int16_t rs_prev;
 static uint32_t rs_pos;
 static int32_t rs_acc;
 volatile int32_t c64_rs_adjust;             /* (for a probe) the last frame's nudge */
+volatile uint32_t c64_snd_peak;             /* (for a probe) the loudest SID sample of the last 64 frames */
 
 static void audio_submit(void)
 {
@@ -220,6 +221,11 @@ static void audio_submit(void)
         snd_tail = tl;
     }
     static int16_t in[2 * 256];             /* stereo: the SID in both channels */
+    static uint32_t snd_peak;
+    if ((c64_frames & 63) == 0) {
+        c64_snd_peak = snd_peak;
+        snd_peak = 0;
+    }
     int err = RS_TARGET - ring_fill();
     rs_acc += err;
     if (rs_acc > RS_ACC_MAX) rs_acc = RS_ACC_MAX;
@@ -234,6 +240,7 @@ static void audio_submit(void)
     while ((n = cbm_audio_render(in, 256)) > 0) {
         for (int k = 0; k < n; k++) {
             int x = in[2 * k], p = rs_prev;
+            if ((uint32_t)(x < 0 ? -x : x) > snd_peak) snd_peak = (uint32_t)(x < 0 ? -x : x);
             while (rs_pos < 65536) {
                 if (((h + 1) & (RING - 1)) != ring_tail) {  /* (a full ring drops the sample) */
                     ring[h] = (int16_t)(p + (int32_t)(((int64_t)(x - p) * rs_pos) >> 16));
@@ -761,8 +768,11 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
     cfg_load();
 
     slot_of(cfg.frame);
-    if (!cbm_init(&cfg)) fail("out of memory", "for the emulation");
+    /* before cbm_init: sid_init() makes the SID's event queue only if the
+       sound is on by then, and without it every write to the SID is dropped
+       -- the console played silence, the ring full, no gap to count */
     cbm_audio_enable(true);
+    if (!cbm_init(&cfg)) fail("out of memory", "for the emulation");
     c64_stage = ST_INIT;
 
     if (game_kind == KIND_DISK && !cbm_disk_insert(0, game_path)) fail("cannot read the disk", game_path);
