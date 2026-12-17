@@ -35,10 +35,58 @@ static void lines(bool exrom, bool game)
     cart_game = game;
 }
 
+#ifdef CBM_CART_IN_PLACE
+/* The banks read from the .CRT where it is (cbm_cart_insert_image(): a
+ * console's file mapped from flash; or read whole by cbm_cart_insert()):
+ * each bank's ROML and ROMH a pointer into it, so a cartridge takes its
+ * file's size, not BANKS x 16 KB. A chip under 8 KB is copied out, the
+ * rest of its 8 KB $FF as before; a bank with no chip reads $FF.
+ */
+static const uint8_t *s_chip[BANKS][2];
+static uint8_t *s_owned;                /* the file, read by cbm_cart_insert() */
+static uint8_t *s_small[8];             /* copied short chips */
+static int s_smalls;
+static const uint8_t s_ff[0x2000] = { [0 ... 0x1FFF] = 0xFF };
+
+static const uint8_t *bank_ptr(int bank, bool high)
+{
+    const uint8_t *p = s_chip[bank % BANKS][high];
+    return p ? p : s_ff;
+}
+
+static void release(void)
+{
+    memset(s_chip, 0, sizeof(s_chip));
+    for (int i = 0; i < s_smalls; i++) {
+        free(s_small[i]);
+    }
+    s_smalls = 0;
+    free(s_owned);
+    s_owned = NULL;
+}
+
+static bool place(int bank, bool high, const uint8_t *d, uint32_t n)
+{
+    if (n >= 0x2000) {
+        s_chip[bank % BANKS][high] = d;
+        return true;
+    }
+    uint8_t *p = s_smalls < 8 ? cbm_malloc(0x2000) : NULL;
+    if (p == NULL) {
+        return false;
+    }
+    memset(p, 0xFF, 0x2000);
+    memcpy(p, d, n);
+    s_small[s_smalls++] = p;
+    s_chip[bank % BANKS][high] = p;
+    return true;
+}
+#else
 static uint8_t *bank_ptr(int bank, bool high)
 {
     return c.data + (bank % BANKS) * 0x4000 + (high ? 0x2000 : 0);
 }
+#endif
 
 const uint8_t *cart_roml(void)
 {
@@ -186,6 +234,94 @@ static inline uint16_t be16(const uint8_t *p)
     return (p[0] << 8) | p[1];
 }
 
+#ifdef CBM_CART_IN_PLACE
+static void cart_setup(uint16_t type, const uint8_t *file, uint32_t total, const char *path);
+
+bool cbm_cart_insert_image(const uint8_t *file, uint32_t size, const char *path)
+{
+    if (size <= 0x40 || memcmp(file, "C64 CARTRIDGE   ", 16) != 0) {
+        return false;
+    }
+    if (file != s_owned) {
+        release();
+    }
+    memset(s_chip, 0, sizeof(s_chip));
+    uint16_t type = be16(file + 0x16);
+    uint32_t pos = be32(file + 0x10);
+    uint32_t total = 0;
+    while (pos + 16 <= size && memcmp(file + pos, "CHIP", 4) == 0) {
+        uint32_t len = be32(file + pos + 4);
+        uint16_t bank = be16(file + pos + 10), load = be16(file + pos + 12), n = be16(file + pos + 14);
+        const uint8_t *d = file + pos + 16;
+        if (pos + 16 + n > size || len < 16) {
+            break;
+        }
+        bool ok;
+        if (n > 0x2000 && load == 0x8000) {
+            ok = place(bank, false, d, 0x2000)                      /* 16 KB chip: ROML and ROMH */
+                && place(bank, true, d + 0x2000, n - 0x2000 > 0x2000 ? 0x2000 : n - 0x2000);
+        } else {
+            ok = place(bank, load >= 0xA000, d, n > 0x2000 ? 0x2000 : n);
+        }
+        if (!ok) {
+            release();
+            return false;
+        }
+        total += n;
+        pos += len;
+    }
+    cart_setup(type, file, total, path);
+    return true;
+}
+
+bool cbm_cart_insert(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) {
+        return false;
+    }
+    fseek(f, 0, SEEK_END);
+    long size = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    uint8_t *file = size > 0x40 && size <= MAX_CART + 0x10000 ? cbm_malloc(size) : NULL;
+    bool ok = file && fread(file, 1, size, f) == (size_t)size;
+    fclose(f);
+    if (!ok) {
+        free(file);
+        return false;
+    }
+    release();
+    s_owned = file;
+    if (!cbm_cart_insert_image(file, (uint32_t)size, path)) {
+        release();
+        return false;
+    }
+    return true;
+}
+
+static void cart_setup(uint16_t type, const uint8_t *file, uint32_t total, const char *path)
+{
+    c.type = type;
+    c.exrom0 = file[0x18] != 0;
+    c.game0 = file[0x19] != 0;
+    static const char *const names[] = {
+        [0] = "Normal", [4] = "Simons' BASIC", [5] = "Ocean", [7] = "Fun Play", [8] = "Super Games",
+        [15] = "System 3", [17] = "Dinamic", [19] = "Magic Desk", [32] = "EasyFlash",
+    };
+    const char *name = type < sizeof(names) / sizeof(names[0]) && names[type] ? names[type] : NULL;
+    if (name == NULL) {
+        snprintf(c.info, sizeof(c.info), "type %u (not supported)", type);
+    } else {
+        snprintf(c.info, sizeof(c.info), "%s, %u KB", name, (unsigned)(total / 1024));
+    }
+    snprintf(c.path, sizeof(c.path), "%s", path);
+    c.present = true;
+    if (cbm.cfg.ram) {
+        cbm_reset();                    /* the machine restarts with it */
+    }
+}
+
+#else
 bool cbm_cart_insert(const char *path)
 {
     FILE *f = fopen(path, "rb");
@@ -252,8 +388,13 @@ bool cbm_cart_insert(const char *path)
     return true;
 }
 
+#endif
+
 void cbm_cart_eject(void)
 {
+#ifdef CBM_CART_IN_PLACE
+    release();
+#endif
     c.present = false;
     c.path[0] = 0;
     c.info[0] = 0;

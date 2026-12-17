@@ -199,6 +199,12 @@ void cbm_disk_status(cbm_disk_status_t *status);
  * resets. Not while cbm_run_frame() runs.
  */
 bool cbm_cart_insert(const char *path);
+#ifdef CBM_CART_IN_PLACE
+/* The same from a .CRT already in memory, read where it is (it must stay
+ * there while inserted): a console's file mapped from flash
+ */
+bool cbm_cart_insert_image(const uint8_t *file, uint32_t size, const char *path);
+#endif
 void cbm_cart_eject(void);
 const char *cbm_cart_path(void);
 const char *cbm_cart_info(void);            /* "Ocean, 128 KB" */

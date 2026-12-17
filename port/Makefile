@@ -4,8 +4,9 @@
 #   make -C port clean
 #
 # The emulation (../third_party/cbm, esp32cbm with patches/cbm-console.patch)
-# is built for a C64 with the console's 320 x 240 frame (CBM_FRAME_CROP) and
-# disks made a track at a time (CBM_LAZY_GCR); c64_main.c is the firmware
+# is built for a C64 with the console's 320 x 240 frame (CBM_FRAME_CROP),
+# disks made a track at a time (CBM_LAZY_GCR) and cartridges read where the
+# firmware maps them (CBM_CART_IN_PLACE); c64_main.c is the firmware
 # side and c64_heap.c the allocator. Rules: sdk/Makefile, the SDK vendored
 # from sylverb/game-and-watch-retro-go-sd external_cores (sdk/SDK_VERSION),
 # the same snapshot tic80-retro-go-sd and gmrunner-retro-go-sd ship.
@@ -36,7 +37,7 @@ CORE_C_DEFS := \
 -DMAX_CHEAT_CODES=13 \
 -DGW_CORE_BRIDGE_DISABLE_SDK_MALLOC \
 -DEMUDBG_OFF \
--DCBM_FRAME_CROP -DCBM_LAZY_GCR -DCBM_NO_HOST_DIAG \
+-DCBM_FRAME_CROP -DCBM_LAZY_GCR -DCBM_CART_IN_PLACE -DCBM_NO_HOST_DIAG \
 -DCONFIG_Z80_TIMING_TSTATES=1 -DCONFIG_Z80_READ_SPECIAL=1 \
 -DNDEBUG \
 -std=gnu11 \

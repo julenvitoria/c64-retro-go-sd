@@ -3,7 +3,8 @@
    The firmware loads this core into RAM_EMU and calls app_main(); the game
    is the selected file in /roms/c64: a disk (.d64 .g64 .d71, drive 8, then
    LOAD"*",8,1 and RUN typed), a program (.prg .t64, put in memory as LOAD
-   would, then RUN) or a cartridge (.crt, which starts itself). The C64's
+   would, then RUN) or a cartridge (.crt, which starts itself: read where
+   the firmware maps the file from its flash, not copied). The C64's
    ROMs come from /bios/c64 (see README: they are not part of this core).
 
    Screen: the VIC-II draws its 320 x 240 middle (the 320 x 200 and 20 lines
@@ -518,7 +519,12 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
     c64_stage = ST_INIT;
 
     if (game_kind == KIND_DISK && !cbm_disk_insert(0, game_path)) fail("cannot read the disk", game_path);
-    if (game_kind == KIND_CART && !cbm_cart_insert(game_path)) fail("cannot use the cartridge", game_path);
+    if (game_kind == KIND_CART) {
+        /* read where the firmware maps it from the flash (cached there once) */
+        uint32_t size = ACTIVE_FILE->size;
+        const uint8_t *crt = odroid_overlay_cache_file_in_flash(game_path, &size, false);
+        if (!crt || !cbm_cart_insert_image(crt, size, game_path)) fail("cannot use the cartridge", game_path);
+    }
     c64_autostart = game_kind == KIND_CART ? AUTO_DONE : AUTO_BOOT;
     c64_stage = ST_LOADED;
     {

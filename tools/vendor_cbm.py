@@ -41,6 +41,11 @@ patches/cbm-console.patch:
   skipped only when that buffer already holds it. `make CROP=1` builds the
   PC runner that way, alternating two buffers; its screenshots match that
   part of the whole picture's.
+- CBM_CART_IN_PLACE: a .CRT's banks read where the file is (pointers into
+  it: cbm_cart_insert_image() takes a console's file mapped from flash;
+  cbm_cart_insert() keeps the file it read) instead of copied into 64
+  banks of 16 KB -- a megabyte for any cartridge. A chip under 8 KB is
+  copied out, padded with $FF. Eleven cartridges give the same screens.
 - CBM_NO_HOST_DIAG: vic.c's host diagnostics (CBM_VIC_DIAG, a getenv and
   counters on every line and register write) left out of a build that is
   neither the ESP32's nor the PC runner's.
