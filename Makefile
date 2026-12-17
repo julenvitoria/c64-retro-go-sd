@@ -1,0 +1,52 @@
+# c64-retro-go-sd: the PC side.
+#
+#   make             build/cbm_host: the emulation on the PC, without a window
+#                    (esp32cbm's desktop runner: third_party/cbm/host/host_main.c)
+#   make roms        build/roms: the C64's and the 1541's ROMs for the PC runs
+#                    (tools/fetch_roms.py, from Frodo's sources: not kept here)
+#   make clean
+#
+# The console core is built by port/Makefile (make -C port).
+
+CC ?= gcc
+BUILD ?= build
+M32 ?= 0
+ARCH := $(if $(filter 1,$(M32)),-m32)
+
+CBM := third_party/cbm
+EMU := third_party/esp32emu
+
+SRC := $(wildcard $(CBM)/*.c) $(CBM)/host/host_main.c \
+       $(EMU)/m6502/m6502.c $(EMU)/m6502/m6502_dbg.c $(EMU)/z80/z80.c $(EMU)/z80/z80_dbg.c \
+       $(EMU)/emudbg/emudbg.c $(EMU)/emudbg/emudbg_posix.c $(EMU)/diskspace/cbm.c
+
+DEFS := -DZ80_HOST_HOOK -DM6502_HOST_HOOK -DCONFIG_Z80_TIMING_TSTATES=1 -DCONFIG_Z80_READ_SPECIAL=1
+INC := -I$(CBM)/include -I$(CBM) -I$(EMU)/z80/include -I$(EMU)/m6502/include -I$(EMU)/emudbg/include \
+       -I$(EMU)/diskspace/include
+
+CFLAGS ?= -O2 -g
+ALL_CFLAGS := $(ARCH) $(CFLAGS) -Wall -Wno-unused-parameter $(DEFS) $(INC)
+
+OBJ := $(patsubst %.c,$(BUILD)/obj/%.o,$(SRC))
+
+all: $(BUILD)/cbm_host
+
+FLAGS_STAMP := $(BUILD)/obj/flags
+$(shell mkdir -p $(BUILD)/obj; echo '$(CC) $(ALL_CFLAGS)' | cmp -s - $(FLAGS_STAMP) || echo '$(CC) $(ALL_CFLAGS)' > $(FLAGS_STAMP))
+
+$(BUILD)/cbm_host: $(OBJ)
+	$(CC) $(ARCH) $(OBJ) -lm -lpthread -o $@
+
+$(BUILD)/obj/%.o: %.c $(FLAGS_STAMP)
+	@mkdir -p $(dir $@)
+	$(CC) $(ALL_CFLAGS) -MMD -MP -c $< -o $@
+
+-include $(OBJ:.o=.d)
+
+roms:
+	python3 tools/fetch_roms.py --out $(BUILD)/roms
+
+clean:
+	rm -rf $(BUILD)/obj $(BUILD)/cbm_host
+
+.PHONY: all roms clean

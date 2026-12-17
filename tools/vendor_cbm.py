@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Copy the Commodore emulation the console core builds into third_party/.
+
+    python3 tools/vendor_cbm.py --cbm PATH_TO_ESP32CBM --emu PATH_TO_ESP32EMU
+
+PATH_TO_ESP32CBM is a clone of github.com/rlucencic/esp32cbm, PATH_TO_ESP32EMU
+one of github.com/rlucencic/esp32emu (both MIT, Robert Lucencic).
+
+What is copied:
+
+- third_party/cbm: esp32cbm's components/cbm -- the C64 (and C128): its
+  6510, VIC-II, SID, CIAs, the 1541/1571 drives whole (their 6502s, VIAs,
+  GCR), cartridges, PRG/T64 -- platform independent C, with host/ (its
+  desktop runner, which tests/ and the PC build here use).
+- third_party/esp32emu: the runtime pieces it builds on -- the 6502 core
+  (m6502), the Z80 (the C128's), the debugger hooks (emudbg) and the
+  directory reader for "blocks free" (diskspace).
+
+Not copied: the ESP32 board code (esp32cbm's main/, esp32emu's boards,
+display, network...). third_party/UPSTREAM records the commits. Then
+patches/*.patch are applied, in name order: what the console needs changed,
+each behind a define that is off by default. To change one: edit
+third_party/, then write the patch again from the pristine copy
+(git diff <the vendoring commit> -- third_party/cbm third_party/esp32emu).
+"""
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+
+EMU_COMPONENTS = ["m6502", "z80", "emudbg", "diskspace"]
+
+
+def git_head(path):
+    try:
+        return subprocess.check_output(["git", "-C", path, "rev-parse", "HEAD"], text=True).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+
+
+def copy_tree(src, dst):
+    shutil.copytree(src, dst, ignore=shutil.ignore_patterns("build", "*.o", "CMakeLists.txt", "Kconfig*"))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--cbm", required=True, help="an esp32cbm checkout")
+    ap.add_argument("--emu", required=True, help="an esp32emu checkout")
+    ap.add_argument("--dest", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "third_party"))
+    a = ap.parse_args()
+    cbm, emu, dest = (os.path.abspath(p) for p in (a.cbm, a.emu, a.dest))
+    if not os.path.exists(os.path.join(cbm, "components", "cbm", "cbm.c")):
+        sys.exit(f"{cbm}: not an esp32cbm checkout")
+    if not os.path.exists(os.path.join(emu, "components", "m6502", "m6502.c")):
+        sys.exit(f"{emu}: not an esp32emu checkout")
+
+    for sub in ("cbm", "esp32emu"):
+        shutil.rmtree(os.path.join(dest, sub), ignore_errors=True)
+    copy_tree(os.path.join(cbm, "components", "cbm"), os.path.join(dest, "cbm"))
+    shutil.copyfile(os.path.join(cbm, "LICENSE"), os.path.join(dest, "cbm", "LICENSE"))
+    for c in EMU_COMPONENTS:
+        copy_tree(os.path.join(emu, "components", c), os.path.join(dest, "esp32emu", c))
+    shutil.copyfile(os.path.join(emu, "LICENSE"), os.path.join(dest, "esp32emu", "LICENSE"))
+
+    root = os.path.abspath(os.path.join(dest, ".."))
+    pdir = os.path.join(root, "patches")
+    for p in sorted(os.listdir(pdir)) if os.path.isdir(pdir) else []:
+        if p.endswith(".patch"):
+            subprocess.check_call(["patch", "-p1", "-s", "-d", root, "-i", os.path.join(pdir, p)])
+            print(f"applied {p}")
+    with open(os.path.join(dest, "UPSTREAM"), "w") as o:
+        o.write("# written by tools/vendor_cbm.py\n")
+        o.write(f"esp32cbm https://github.com/rlucencic/esp32cbm {git_head(cbm)}\n")
+        o.write(f"esp32emu https://github.com/rlucencic/esp32emu {git_head(emu)}\n")
+    print(f"vendored into {dest}")
+
+
+if __name__ == "__main__":
+    main()

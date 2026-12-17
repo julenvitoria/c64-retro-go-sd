@@ -1,0 +1,3 @@
+# written by tools/vendor_cbm.py
+esp32cbm https://github.com/rlucencic/esp32cbm ea894472e6f6c87c877943561728a653698ce39f
+esp32emu https://github.com/rlucencic/esp32emu 5f960f8aa44eae9c05f3640789a129dda0155c52
