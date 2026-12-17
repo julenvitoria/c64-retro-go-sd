@@ -70,10 +70,19 @@ Juegos gratuitos para empezar: [wagiminator/C64-Games](https://github.com/wagimi
 |---|---|
 | Cruceta, A | joystick en el puerto 2, A es disparo (puerto 1 desde el menú de pausa) |
 | B | ESPACIO |
-| GAME | F1 |
 | TIME | RETURN |
-| START, SELECT (consola Zelda) | RETURN, RUN/STOP |
+| GAME | el teclado en pantalla |
+| START, SELECT (consola Zelda) | F1, RUN/STOP |
 | PAUSE/SET | el menú de retro-go |
+
+**El teclado en pantalla** es el de DosAT, DosXT y ScummVM, con las teclas
+del C64 en el borde de arriba y de abajo, así que el juego sigue a la
+vista. La cruceta se mueve (mantenida, repite), A pulsa la tecla (se queda
+pulsada mientras A), B es DEL y TIME un SHIFT enganchado; SHIFT, C= y CTRL
+se enganchan para la siguiente tecla (SHIFT otra vez: bloqueado, en rojo).
+Las flechas son las teclas de cursor, `Rst` es RESTORE, `X` cierra y
+**D8** lista las imágenes de disco de la carpeta del juego para meter otra
+en la unidad 8, para juegos de varios discos. GAME también lo cierra.
 
 ## Qué hace y qué no todavía
 
@@ -81,9 +90,7 @@ Juegos gratuitos para empezar: [wagiminator/C64-Games](https://github.com/wagimi
   abajo, 320 x 240, píxel a píxel. Los bordes laterales quedan fuera.
 - **Sonido:** el SID a 31200 Hz.
 - **Velocidad:** un C64 PAL, 50 fotogramas por segundo.
-- **Aún no:** teclado en pantalla (para juegos que necesitan más teclas
-  que botones hay), cambiar de disco durante una partida, grabar en cinta,
-  partidas guardadas de retro-go, el C128.
+- **Aún no:** grabar en cinta, partidas guardadas de retro-go, el C128.
 
 ## Compilar
 

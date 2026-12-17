@@ -21,6 +21,7 @@ EMU := ../third_party/esp32emu
 CORE_C_SOURCES := \
 c64_main.c \
 c64_heap.c \
+osk.c \
 c64_libc.c \
 diskspace_cbm.c \
 ../src/tape.c \

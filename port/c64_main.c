@@ -39,6 +39,8 @@
 
 #include "cbm.h"
 #include "c64_heap.h"
+#include "osk.h"
+#include "ff.h"
 
 #define APP_ID          1           /* APPID_CORE */
 #define SAMPLE_RATE     31200
@@ -122,6 +124,7 @@ static void frame_end(void)
     uint16_t *fb = lcd_get_active_buffer();
     drawn = fb;
     if (common_emu_state.overlay != INGAME_OVERLAY_NONE) forget[slot_of(fb)] = true;
+    if (osk_draw(fb)) forget[slot_of(fb)] = true;   /* the keyboard, the disk menu, a notice */
     common_ingame_overlay();
     lcd_swap();
     static uint32_t n;
@@ -246,20 +249,39 @@ static void audio_pace(void)
 /* ------------------------------------------------------------------- input */
 
 /* D-pad and A: the joystick (port 2, or 1 from the pause menu). B: SPACE.
-   GAME: F1. TIME: RETURN. On the Zelda console START is RETURN too and
-   SELECT is RUN/STOP. PAUSE/SET stays the firmware's menu. */
+   TIME: RETURN. GAME: the on-screen keyboard (osk.c), every other key; while
+   it is open the buttons are its. On the Zelda console START is F1 and
+   SELECT RUN/STOP. PAUSE/SET stays the firmware's menu. */
 static int joy_port = 2;
 
 enum { KEY_RETURN = 1, KEY_F1 = 4, KEY_SPACE = 60, KEY_CBM = 61, KEY_RUN_STOP = 63 };
 
 static void input(const odroid_gamepad_state_t *joy)
 {
+    static bool game_was;
+    bool game = joy->values[ODROID_INPUT_START] != 0;
+    if (game && !game_was) osk_toggle();
+    game_was = game;
+    bool osk = osk_visible();
+    if (osk) {
+        uint32_t m = 0;
+        if (joy->values[ODROID_INPUT_UP])     m |= OSK_UP;
+        if (joy->values[ODROID_INPUT_DOWN])   m |= OSK_DOWN;
+        if (joy->values[ODROID_INPUT_LEFT])   m |= OSK_LEFT;
+        if (joy->values[ODROID_INPUT_RIGHT])  m |= OSK_RIGHT;
+        if (joy->values[ODROID_INPUT_A])      m |= OSK_A;
+        if (joy->values[ODROID_INPUT_B])      m |= OSK_B;
+        if (joy->values[ODROID_INPUT_SELECT]) m |= OSK_TIME;
+        osk_input(m, HAL_GetTick());
+    }
     uint8_t bits = 0;
-    if (joy->values[ODROID_INPUT_UP])    bits |= CBM_JOY_UP;
-    if (joy->values[ODROID_INPUT_DOWN])  bits |= CBM_JOY_DOWN;
-    if (joy->values[ODROID_INPUT_LEFT])  bits |= CBM_JOY_LEFT;
-    if (joy->values[ODROID_INPUT_RIGHT]) bits |= CBM_JOY_RIGHT;
-    if (joy->values[ODROID_INPUT_A])     bits |= CBM_JOY_FIRE;
+    if (!osk) {
+        if (joy->values[ODROID_INPUT_UP])    bits |= CBM_JOY_UP;
+        if (joy->values[ODROID_INPUT_DOWN])  bits |= CBM_JOY_DOWN;
+        if (joy->values[ODROID_INPUT_LEFT])  bits |= CBM_JOY_LEFT;
+        if (joy->values[ODROID_INPUT_RIGHT]) bits |= CBM_JOY_RIGHT;
+        if (joy->values[ODROID_INPUT_A])     bits |= CBM_JOY_FIRE;
+    }
     static uint8_t last_bits = 0xFF;
     static int last_port;
     if (bits != last_bits || joy_port != last_port) {
@@ -270,14 +292,13 @@ static void input(const odroid_gamepad_state_t *joy)
     }
     static const struct { uint8_t button, key; } keys[] = {
         { ODROID_INPUT_B, KEY_SPACE },
-        { ODROID_INPUT_START, KEY_F1 },     /* GAME */
         { ODROID_INPUT_SELECT, KEY_RETURN },/* TIME */
-        { ODROID_INPUT_X, KEY_RETURN },     /* Zelda START */
+        { ODROID_INPUT_X, KEY_F1 },         /* Zelda START */
         { ODROID_INPUT_Y, KEY_RUN_STOP },   /* Zelda SELECT */
     };
     static bool down[sizeof keys / sizeof keys[0]];
     for (unsigned i = 0; i < sizeof keys / sizeof keys[0]; i++) {
-        bool d = joy->values[keys[i].button] != 0;
+        bool d = !osk && joy->values[keys[i].button] != 0;
         if (d != down[i]) {
             cbm_key(keys[i].key, d);
             down[i] = d;
@@ -460,6 +481,59 @@ static void disk_flush_when_quiet(bool now)
     }
 }
 
+/* The keyboard's disk menu: the disk images in the game's own folder, for
+   games on more than one disk (only a disk game has the drive) */
+#define DISKS_MAX 64
+static char (*disk_names)[64];
+static int disk_count, disk_now = -1;
+
+static void game_dir(char *out, size_t n)
+{
+    snprintf(out, n, "%s", game_path);
+    char *slash = strrchr(out, '/');
+    if (slash) *slash = 0;
+}
+
+int osk_disk_scan(void)
+{
+    disk_count = 0;
+    if (game_kind != KIND_DISK) return 0;
+    if (!disk_names && !(disk_names = malloc(DISKS_MAX * sizeof *disk_names))) return 0;
+    char dir[192];
+    game_dir(dir, sizeof dir);
+    DIR d;
+    FILINFO fi;
+    if (f_opendir(&d, dir) != FR_OK) return 0;
+    const char *cur = strrchr(game_path, '/');
+    cur = cur ? cur + 1 : game_path;
+    while (disk_count < DISKS_MAX && f_readdir(&d, &fi) == FR_OK && fi.fname[0]) {
+        if (fi.fattrib & AM_DIR) continue;
+        if (kind_of(fi.fname) != KIND_DISK || strlen(fi.fname) >= sizeof *disk_names) continue;
+        snprintf(disk_names[disk_count], sizeof *disk_names, "%s", fi.fname);
+        if (disk_now < 0 && !strcmp(fi.fname, cur)) disk_now = disk_count;
+        disk_count++;
+    }
+    f_closedir(&d);
+    return disk_count;
+}
+
+const char *osk_disk_name(int i) { return i >= 0 && i < disk_count ? disk_names[i] : ""; }
+
+int osk_disk_current(void) { return disk_now; }
+
+int osk_disk_insert(int i)
+{
+    if (i < 0 || i >= disk_count) return -1;
+    if (cbm_disk_dirty()) cbm_disk_flush();
+    char path[256];
+    game_dir(path, sizeof path);
+    size_t n = strlen(path);
+    snprintf(path + n, sizeof path - n, "/%s", disk_names[i]);
+    if (!cbm_disk_insert(0, path)) return -1;
+    disk_now = i;
+    return 0;
+}
+
 /* ------------------------------------------------------------------ the ROMs */
 
 /* Each ROM under the names it usually goes by (VICE's among them) */
@@ -592,6 +666,7 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
         fail("C64 ROMs missing", ROM_DIR ": basic.rom, kernal.rom, chargen.rom");
     if (game_kind == KIND_DISK && !cfg.drive_rom) fail("1541 ROM missing", ROM_DIR ": 1541.rom");
     c64_stage = ST_ROMS;
+    osk_init(cfg.chargen);
 
     slot_of(cfg.frame);
     if (!cbm_init(&cfg)) fail("out of memory", "for the emulation");

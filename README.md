@@ -69,10 +69,19 @@ Free games to start with: [wagiminator/C64-Games](https://github.com/wagiminator
 |---|---|
 | D-pad, A | joystick in port 2, A is fire (port 1 from the pause menu) |
 | B | SPACE |
-| GAME | F1 |
 | TIME | RETURN |
-| START, SELECT (Zelda console) | RETURN, RUN/STOP |
+| GAME | the on-screen keyboard |
+| START, SELECT (Zelda console) | F1, RUN/STOP |
 | PAUSE/SET | retro-go's menu |
+
+**The on-screen keyboard** is the one DosAT, DosXT and ScummVM have, with
+the C64's keys in the border above and below the picture, so the game stays
+in view. The d-pad moves (held, it repeats), A presses the key (it stays
+down while A does), B is DEL and TIME a sticky SHIFT; SHIFT, C= and CTRL
+caps hold for the next key (SHIFT once more: locked, red). The arrows are
+the cursor keys, `Rst` RESTORE, `X` closes, and **D8** lists the disk
+images in the game's folder to put another in drive 8 -- for games on
+more than one disk. GAME closes it too.
 
 ## What it does and doesn't yet
 
@@ -80,9 +89,7 @@ Free games to start with: [wagiminator/C64-Games](https://github.com/wagiminator
   below, 320 x 240, one to one. The side borders are left out.
 - **Sound:** the SID at 31200 Hz.
 - **Speed:** a PAL C64, 50 frames a second.
-- **Not yet:** an on-screen keyboard (games that need more keys than the
-  buttons have), changing disks during a game, saving to tape, save
-  states, the C128.
+- **Not yet:** saving to tape, save states, the C128.
 
 ## Building
 
