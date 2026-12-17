@@ -175,13 +175,27 @@ static void audio_release(void)
     audio_stop_playing();
 }
 
-/* The SID's samples, 30789 a second, at 31200: each output sample is
-   interpolated between the two input samples around it. Time is counted in
-   units of 1 / (30789 * 31200) s: an input sample lasts 31200 of them, an
-   output sample 30789; phase is how far the next output sample is past the
-   previous input sample. */
+/* The SID's samples (30789 a second, 614.25 a C64 frame) at the firmware's
+   31200, each output sample interpolated between the two input samples
+   around it. The panel refreshes 50 times a second and the frame's swap
+   waits for it, so the loop runs at the panel's 50.0, not the PAL C64's
+   50.125: a frame's 614.25 samples are made 624 -- 31200 a second at 50
+   frames, the C64 0.25 % slower, the pitch 4 cents lower -- and that is
+   nudged by how full the ring is (two frames wanted), so that the panel's
+   clock and the sound's, which are not the same, never drift the ring
+   empty or full: by the error (0.5 % at a whole target's worth) and by
+   the error summed (as much after 50 frames of it), which finds whatever
+   constant difference there is (gwemu's panel came out at 49.7 a second),
+   at most 2 %.
+   rs_pos is 16.16: how far the next output sample is past the previous
+   input sample; rs_step the input samples an output sample moves on. */
+#define RS_STEP     64512                   /* 614.25 / 624 in 16.16 */
+#define RS_TARGET   (2 * FRAME_SAMPLES)
+#define RS_ACC_MAX  (RS_TARGET * 200)       /* the summed error's share at most 2 % */
 static int16_t rs_prev;
-static uint32_t rs_phase;
+static uint32_t rs_pos;
+static int32_t rs_acc;
+volatile int32_t c64_rs_adjust;             /* (for a probe) the last frame's nudge */
 
 static void audio_submit(void)
 {
@@ -206,19 +220,28 @@ static void audio_submit(void)
         snd_tail = tl;
     }
     static int16_t in[2 * 256];             /* stereo: the SID in both channels */
+    int err = RS_TARGET - ring_fill();
+    rs_acc += err;
+    if (rs_acc > RS_ACC_MAX) rs_acc = RS_ACC_MAX;
+    if (rs_acc < -RS_ACC_MAX) rs_acc = -RS_ACC_MAX;
+    int adjust = (int)(((int64_t)err * 50 + rs_acc) * RS_STEP / ((int64_t)RS_TARGET * 200 * 50));
+    if (adjust > RS_STEP / 50) adjust = RS_STEP / 50;
+    if (adjust < -RS_STEP / 50) adjust = -RS_STEP / 50;
+    c64_rs_adjust = adjust;
+    uint32_t step = (uint32_t)(RS_STEP - adjust);   /* a ring running low: shorter steps, more samples */
     uint16_t h = ring_head;
     int n;
     while ((n = cbm_audio_render(in, 256)) > 0) {
         for (int k = 0; k < n; k++) {
             int x = in[2 * k], p = rs_prev;
-            while (rs_phase < SAMPLE_RATE) {
+            while (rs_pos < 65536) {
                 if (((h + 1) & (RING - 1)) != ring_tail) {  /* (a full ring drops the sample) */
-                    ring[h] = (int16_t)(p + (x - p) * (int32_t)rs_phase / SAMPLE_RATE);
+                    ring[h] = (int16_t)(p + (int32_t)(((int64_t)(x - p) * rs_pos) >> 16));
                     h = (uint16_t)((h + 1) & (RING - 1));
                 }
-                rs_phase += CBM_AUDIO_HZ;
+                rs_pos += step;
             }
-            rs_phase -= SAMPLE_RATE;
+            rs_pos -= 65536;
             rs_prev = (int16_t)x;
         }
     }
@@ -306,14 +329,79 @@ static void input(const odroid_gamepad_state_t *joy)
     }
 }
 
-static char joy_value[8];
+/* What the pause menu sets for a game -- its joystick port (Maniac Mansion
+   and Zak McKracken want port 1) and where the 240-line frame sits in the
+   picture (a game with sprites in the lower border wants it lower) -- kept
+   in /data/c64/<game>.cfg ("joy=1", "view=43"), read at start and written
+   when changed. */
+#define VIEWS 3
+static const int view_y0[VIEWS] = { 3, CBM_FRAME_Y0, 43 };   /* 40 lines of border above, 20 and 20, 40 below */
+static const char *const view_name[VIEWS] = { "Top", "Middle", "Bottom" };
+static int view = 1;
+static char cfg_path[200];
+
+static void cfg_load(void)
+{
+    FILE *f = fopen(cfg_path, "rb");
+    if (!f) return;
+    char line[32];
+    while (fgets(line, sizeof line, f)) {
+        int v;
+        if (sscanf(line, "joy=%d", &v) == 1 && (v == 1 || v == 2)) joy_port = v;
+        else if (sscanf(line, "view=%d", &v) == 1)
+            for (int i = 0; i < VIEWS; i++)
+                if (view_y0[i] == v) view = i;
+    }
+    fclose(f);
+}
+
+static void cfg_save(void)
+{
+    if (!cfg_path[0]) return;
+    FILE *f = fopen(cfg_path, "wb");
+    if (!f) return;
+    fprintf(f, "joy=%d\nview=%d\n", joy_port, view_y0[view]);
+    fclose(f);
+}
+
+static void cfg_paths(const char *rom)
+{
+    const char *base = strrchr(rom, '/');
+    base = base ? base + 1 : rom;
+    char stem[96];
+    snprintf(stem, sizeof stem, "%.95s", base);
+    char *dot = strrchr(stem, '.');
+    if (dot) *dot = 0;
+    odroid_sdcard_mkdir("/data");
+    odroid_sdcard_mkdir("/data/c64");
+    snprintf(cfg_path, sizeof cfg_path, "/data/c64/%s.cfg", stem);
+}
+
+/* The menu's values: written into option->value, which is where the dialog
+   reads them (a buffer of its own: writing ours only changed what the next
+   menu showed) */
+static char joy_value[8], view_value[8];
 
 static bool joy_port_cb(odroid_dialog_choice_t *option, odroid_dialog_event_t event, uint32_t repeat)
 {
     (void)repeat;
-    if (event == ODROID_DIALOG_PREV || event == ODROID_DIALOG_NEXT || event == ODROID_DIALOG_ENTER)
+    if (event == ODROID_DIALOG_PREV || event == ODROID_DIALOG_NEXT || event == ODROID_DIALOG_ENTER) {
         joy_port = joy_port == 2 ? 1 : 2;
+        cfg_save();
+    }
     snprintf(option->value, 8, "Port %d", joy_port);
+    return false;
+}
+
+static bool view_cb(odroid_dialog_choice_t *option, odroid_dialog_event_t event, uint32_t repeat)
+{
+    (void)repeat;
+    if (event == ODROID_DIALOG_PREV || event == ODROID_DIALOG_NEXT || event == ODROID_DIALOG_ENTER) {
+        view = (view + (event == ODROID_DIALOG_PREV ? VIEWS - 1 : 1)) % VIEWS;
+        cbm_frame_shift(view_y0[view]);
+        cfg_save();
+    }
+    snprintf(option->value, 8, "%s", view_name[view]);
     return false;
 }
 
@@ -328,25 +416,23 @@ static bool joy_port_cb(odroid_dialog_choice_t *option, odroid_dialog_event_t ev
 static bool fast_tape;
 static char tape_value[8], fast_value[4];
 
-static void tape_values(void)
+static void tape_value_of(char *out)
 {
     cbm_tape_status_t t;
     cbm_tape_status(&t);
-    if (t.size) snprintf(tape_value, sizeof tape_value, "%s %u%%", t.play ? "PLAY" : "STOP",
-                         (unsigned)((uint64_t)t.pos * 100 / t.size));
-    else snprintf(tape_value, sizeof tape_value, "-");
-    snprintf(fast_value, sizeof fast_value, "%s", fast_tape ? "On" : "Off");
+    if (t.size) snprintf(out, 8, "%s%u%%", t.play ? "> " : "|| ", (unsigned)((uint64_t)t.pos * 100 / t.size));
+    else snprintf(out, 8, "-");
 }
 
 static bool tape_cb(odroid_dialog_choice_t *option, odroid_dialog_event_t event, uint32_t repeat)
 {
-    (void)option; (void)repeat;
+    (void)repeat;
     if (event == ODROID_DIALOG_PREV || event == ODROID_DIALOG_NEXT || event == ODROID_DIALOG_ENTER) {
         cbm_tape_status_t t;
         cbm_tape_status(&t);
         cbm_tape_play(!t.play);
     }
-    tape_values();
+    tape_value_of(option->value);
     return false;
 }
 
@@ -354,18 +440,17 @@ static bool rewind_cb(odroid_dialog_choice_t *option, odroid_dialog_event_t even
 {
     (void)option; (void)repeat;
     if (event == ODROID_DIALOG_ENTER) cbm_tape_rewind();
-    tape_values();
     return false;
 }
 
 static bool fast_cb(odroid_dialog_choice_t *option, odroid_dialog_event_t event, uint32_t repeat)
 {
-    (void)option; (void)repeat;
+    (void)repeat;
     if (event == ODROID_DIALOG_PREV || event == ODROID_DIALOG_NEXT || event == ODROID_DIALOG_ENTER) {
         fast_tape = !fast_tape;
         odroid_settings_app_int32_set(FAST_KEY, fast_tape);
     }
-    tape_values();
+    snprintf(option->value, 4, "%s", fast_tape ? "On" : "Off");
     return false;
 }
 
@@ -645,6 +730,11 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
     odroid_system_init(APP_ID, SAMPLE_RATE);
     odroid_system_emu_init(&no_state, &no_state, &screenshot, &core_shutdown, &sleep_wake, NULL, NULL);
     lcd_clear_buffers();
+    /* a PAL C64's 50 frames a second on a panel refreshed 50 times a second:
+       a frame has the whole 20 ms before its swap waits a refresh (at 60 Hz
+       one over 16.7 ms waited two, 30 frames a second, the sound in pieces),
+       and no 50-on-60 judder */
+    lcd_set_refresh_rate(50);
     heap_setup();
     c64_stage = ST_HEAP;
 
@@ -667,6 +757,8 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
     if (game_kind == KIND_DISK && !cfg.drive_rom) fail("1541 ROM missing", ROM_DIR ": 1541.rom");
     c64_stage = ST_ROMS;
     osk_init(cfg.chargen);
+    cfg_paths(game_path);
+    cfg_load();
 
     slot_of(cfg.frame);
     if (!cbm_init(&cfg)) fail("out of memory", "for the emulation");
@@ -696,7 +788,7 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
     }
 
     audio_restart();
-    snprintf(joy_value, sizeof joy_value, "Port %d", joy_port);
+    cbm_frame_shift(view_y0[view]);         /* (after cbm_init: it forgets the frames' lines) */
     c64_stage = ST_RUNNING;
     common_emu_enable_dwt_cycles();
     for (;;) {
@@ -704,9 +796,13 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
         common_emu_frame_loop();
         odroid_gamepad_state_t joy;
         odroid_input_read_gamepad(&joy);
-        tape_values();
+        tape_value_of(tape_value);
+        snprintf(fast_value, sizeof fast_value, "%s", fast_tape ? "On" : "Off");
+        snprintf(joy_value, sizeof joy_value, "Port %d", joy_port);
+        snprintf(view_value, sizeof view_value, "%s", view_name[view]);
         odroid_dialog_choice_t options[] = {
             { 100, "Joystick", joy_value, 1, &joy_port_cb },
+            { 104, "Screen", view_value, 1, &view_cb },
             { 101, "Tape", tape_value, game_kind == KIND_TAPE, &tape_cb },
             { 102, "Rewind tape", (char *)"", game_kind == KIND_TAPE, &rewind_cb },
             { 103, "Fast tape", fast_value, game_kind == KIND_TAPE, &fast_cb },

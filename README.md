@@ -83,10 +83,24 @@ the cursor keys, `Rst` RESTORE, `X` closes, and **D8** lists the disk
 images in the game's folder to put another in drive 8 -- for games on
 more than one disk. GAME closes it too.
 
+**The pause menu** (PAUSE/SET) has, besides retro-go's own:
+- **Joystick:** port 2 or 1. Most games read port 2; Maniac Mansion and
+  Zak McKracken read port 1.
+- **Screen:** where the 240 lines sit: *Middle* (20 lines of border above
+  and below), *Top* (40 above) or *Bottom* (40 below, for games with
+  sprites in the lower border). The C64's 200 lines are whole in all three.
+- **Tape**, **Rewind tape** and **Fast tape** for a `.tap`.
+
+The joystick port and the screen are kept for each game, in
+`/data/c64/<game>.cfg`.
+
 ## What it does and doesn't yet
 
-- **Picture:** the 320 x 200 screen and 20 lines of border above and
-  below, 320 x 240, one to one. The side borders are left out.
+- **Picture:** the 320 x 200 screen and 40 lines of border (20 above
+  and 20 below, or as the pause menu's *Screen* puts them), 320 x 240, one
+  to one. The side borders are left out. The panel is switched to 50 Hz,
+  the C64's own rate, so scrolling is smooth and a frame has its whole
+  20 ms.
 - **Sound:** the SID at 31200 Hz.
 - **Speed:** a PAL C64, 50 frames a second.
 - **Not yet:** saving to tape, save states, the C128.

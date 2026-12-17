@@ -81,6 +81,7 @@ static uint16_t s_off_frame[1];         /* s_out for a window row the frame leav
  * as in the frame it's drawn into
  */
 static uint32_t *s_hash_slot[CBM_FRAME_SLOTS], *s_key_slot[CBM_FRAME_SLOTS];
+static int s_frame_y0 = CBM_FRAME_Y0;   /* the frame's first window line (cbm_frame_shift()) */
 static uint8_t *s_key_border_slot[CBM_FRAME_SLOTS];
 #endif
 static int s_x;                         /* drawn up to window x */
@@ -732,7 +733,7 @@ void vic_line_start(int line)
 #endif
     int y = line - WIN_Y0;
 #ifdef CBM_FRAME_CROP
-    int fy = y - CBM_FRAME_Y0;
+    int fy = y - s_frame_y0;
     s_out = y < 0 || y >= CBM_SCREEN_HEIGHT ? NULL
         : fy >= 0 && fy < CBM_FRAME_H ? cbm.cfg.frame + fy * CBM_FRAME_W : s_off_frame;
 #else
@@ -1004,6 +1005,22 @@ void cbm_frame_target(uint16_t *frame, int slot)
     s_hash = s_hash_slot[slot];
     s_key = s_key_slot[slot];
     s_key_border = s_key_border_slot[slot];
+}
+
+void cbm_frame_shift(int y0)
+{
+    if (y0 < 0) {
+        y0 = 0;
+    }
+    if (y0 > CBM_SCREEN_HEIGHT - CBM_FRAME_H) {
+        y0 = CBM_SCREEN_HEIGHT - CBM_FRAME_H;
+    }
+    if (y0 != s_frame_y0) {
+        s_frame_y0 = y0;
+        for (int i = 0; i < CBM_FRAME_SLOTS; i++) {
+            cbm_frame_forget(i);        /* every line lands elsewhere now */
+        }
+    }
 }
 
 void cbm_frame_forget(int slot)

@@ -55,6 +55,11 @@ typedef enum {
 #define CBM_FRAME_SLOTS         2
 void cbm_frame_target(uint16_t *frame, int slot);   /* the next frame into this one */
 void cbm_frame_forget(int slot);                    /* it was drawn over: all its lines anew */
+/* The frame's first line in the picture, 0 to CBM_SCREEN_HEIGHT -
+ * CBM_FRAME_H (CBM_FRAME_Y0 at first): 3 shows 40 lines of border above
+ * the 320 x 200 and none below, 43 the other way round
+ */
+void cbm_frame_shift(int y0);
 #else
 #define CBM_FRAME_W             CBM_SCREEN_WIDTH
 #define CBM_FRAME_H             CBM_SCREEN_HEIGHT

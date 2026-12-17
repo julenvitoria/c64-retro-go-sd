@@ -239,6 +239,10 @@ static void run_script(uint32_t frame)
             cbm_joystick(s_joy_port, strtoul(l->arg, NULL, 0));
         } else if (strcmp(l->cmd, "shot") == 0) {
             write_ppm(l->arg);
+#ifdef CBM_FRAME_CROP
+        } else if (strcmp(l->cmd, "view") == 0) {
+            cbm_frame_shift(atoi(l->arg));      /* view <first line of the frame> */
+#endif
 #ifdef CBM_TAPE
         } else if (strcmp(l->cmd, "tape") == 0) {
             /* tape play | stop | rewind | <file> */

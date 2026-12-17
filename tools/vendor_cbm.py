@@ -40,7 +40,9 @@ patches/cbm-console.patch:
   hashes and keys, so the VIC draws straight into the LCD and a line is
   skipped only when that buffer already holds it. `make CROP=1` builds the
   PC runner that way, alternating two buffers; its screenshots match that
-  part of the whole picture's.
+  part of the whole picture's. cbm_frame_shift() moves the frame up or
+  down the picture at run time (the console's pause menu: 40 lines of the
+  lower border for a game with sprites there).
 - CBM_CART_IN_PLACE: a .CRT's banks read where the file is (pointers into
   it: cbm_cart_insert_image() takes a console's file mapped from flash;
   cbm_cart_insert() keeps the file it read) instead of copied into 64

@@ -629,7 +629,7 @@ index 37f67d9..6c4da77 100644
  bool gcr_dirty(const gcr_disk_t *d);
  bool gcr_flush(gcr_disk_t *d, uint32_t *sectors_written);
 diff --git a/third_party/cbm/host/host_main.c b/third_party/cbm/host/host_main.c
-index 2ffbf47..7e259fc 100644
+index 2ffbf47..27dbf3c 100644
 --- a/third_party/cbm/host/host_main.c
 +++ b/third_party/cbm/host/host_main.c
 @@ -51,7 +51,12 @@
@@ -655,10 +655,14 @@ index 2ffbf47..7e259fc 100644
      fprintf(f, "P6\n%d %d\n255\n", w * sx, h * 2);
      uint16_t line[CBM_VDC_WIDTH];
      uint8_t rgb[CBM_VDC_WIDTH * 2 * 3];
-@@ -234,6 +239,17 @@ static void run_script(uint32_t frame)
+@@ -234,6 +239,21 @@ static void run_script(uint32_t frame)
              cbm_joystick(s_joy_port, strtoul(l->arg, NULL, 0));
          } else if (strcmp(l->cmd, "shot") == 0) {
              write_ppm(l->arg);
++#ifdef CBM_FRAME_CROP
++        } else if (strcmp(l->cmd, "view") == 0) {
++            cbm_frame_shift(atoi(l->arg));      /* view <first line of the frame> */
++#endif
 +#ifdef CBM_TAPE
 +        } else if (strcmp(l->cmd, "tape") == 0) {
 +            /* tape play | stop | rewind | <file> */
@@ -673,7 +677,7 @@ index 2ffbf47..7e259fc 100644
          } else if (strcmp(l->cmd, "insert") == 0) {
              int d = 0, at = 0;
              sscanf(l->arg, "%d %n", &d, &at);
-@@ -328,7 +344,7 @@ int main(int argc, char **argv)
+@@ -328,7 +348,7 @@ int main(int argc, char **argv)
          .chargen = read_file(dir, c128 ? "c128chargen.rom" : "c64chargen.rom", NULL),
          .c64_rom = c128 ? read_file(dir, "c128c64.rom", NULL) : NULL,
          .drive_rom = read_file(dir, c128 ? "1571.rom" : "1541.rom", NULL),
@@ -682,7 +686,7 @@ index 2ffbf47..7e259fc 100644
          .vdc_frame = s_vdc,
      };
      if (cfg.basic == NULL || cfg.kernal == NULL || cfg.chargen == NULL) {
-@@ -361,6 +377,11 @@ int main(int argc, char **argv)
+@@ -361,6 +381,11 @@ int main(int argc, char **argv)
      if (getenv("CBM_CART") && !cbm_cart_insert(getenv("CBM_CART"))) {
          fprintf(stderr, "can't use %s\n", getenv("CBM_CART"));
      }
@@ -694,7 +698,7 @@ index 2ffbf47..7e259fc 100644
      if (getenv("CBM_SCRIPT")) {
          load_script(getenv("CBM_SCRIPT"));
      }
-@@ -389,6 +410,9 @@ int main(int argc, char **argv)
+@@ -389,6 +414,9 @@ int main(int argc, char **argv)
          if (f == 150 && getenv("CBM_PRG") && !cbm_program_load(getenv("CBM_PRG"), true)) {
              fprintf(stderr, "can't load %s\n", getenv("CBM_PRG"));
          }
@@ -705,10 +709,10 @@ index 2ffbf47..7e259fc 100644
          if (wav) {
              int16_t buf[1024 * 2];
 diff --git a/third_party/cbm/include/cbm.h b/third_party/cbm/include/cbm.h
-index 59be045..5849efc 100644
+index 59be045..2e01875 100644
 --- a/third_party/cbm/include/cbm.h
 +++ b/third_party/cbm/include/cbm.h
-@@ -36,6 +36,31 @@ typedef enum {
+@@ -36,6 +36,36 @@ typedef enum {
   */
  #define CBM_SCREEN_WIDTH        400
  #define CBM_SCREEN_HEIGHT       300
@@ -731,6 +735,11 @@ index 59be045..5849efc 100644
 +#define CBM_FRAME_SLOTS         2
 +void cbm_frame_target(uint16_t *frame, int slot);   /* the next frame into this one */
 +void cbm_frame_forget(int slot);                    /* it was drawn over: all its lines anew */
++/* The frame's first line in the picture, 0 to CBM_SCREEN_HEIGHT -
++ * CBM_FRAME_H (CBM_FRAME_Y0 at first): 3 shows 40 lines of border above
++ * the 320 x 200 and none below, 43 the other way round
++ */
++void cbm_frame_shift(int y0);
 +#else
 +#define CBM_FRAME_W             CBM_SCREEN_WIDTH
 +#define CBM_FRAME_H             CBM_SCREEN_HEIGHT
@@ -740,7 +749,7 @@ index 59be045..5849efc 100644
  #define CBM_VDC_WIDTH           800
  #define CBM_VDC_HEIGHT          200
  #define CBM_SCREEN_HZ           50
-@@ -174,10 +199,42 @@ void cbm_disk_status(cbm_disk_status_t *status);
+@@ -174,10 +204,42 @@ void cbm_disk_status(cbm_disk_status_t *status);
   * resets. Not while cbm_run_frame() runs.
   */
  bool cbm_cart_insert(const char *path);
@@ -784,7 +793,7 @@ index 59be045..5849efc 100644
   * RUN (typed) for BASIC programs. Not while cbm_run_frame() runs.
   */
 diff --git a/third_party/cbm/vic.c b/third_party/cbm/vic.c
-index b9c7426..573a019 100644
+index b9c7426..f48ef39 100644
 --- a/third_party/cbm/vic.c
 +++ b/third_party/cbm/vic.c
 @@ -19,6 +19,13 @@
@@ -810,7 +819,7 @@ index b9c7426..573a019 100644
  /* Host-only: CBM_VIC_DIAG=<frame> samples (kept out of the board build). */
  static int s_badline_count;
  static int s_d011_bl;
-@@ -67,6 +74,15 @@ static uint8_t s_pix[WIN_W] __attribute__((aligned(4)));
+@@ -67,6 +74,16 @@ static uint8_t s_pix[WIN_W] __attribute__((aligned(4)));
  static uint32_t *s_hash;                /* of each line as last written (PSRAM) */
  static uint8_t s_fg[WIN_W];             /* graphics foreground (for priority, collisions) */
  static uint16_t *s_out;                 /* the frame's row, NULL outside the window */
@@ -821,12 +830,13 @@ index b9c7426..573a019 100644
 + * as in the frame it's drawn into
 + */
 +static uint32_t *s_hash_slot[CBM_FRAME_SLOTS], *s_key_slot[CBM_FRAME_SLOTS];
++static int s_frame_y0 = CBM_FRAME_Y0;   /* the frame's first window line (cbm_frame_shift()) */
 +static uint8_t *s_key_border_slot[CBM_FRAME_SLOTS];
 +#endif
  static int s_x;                         /* drawn up to window x */
  static uint64_t s_stall;                /* cycles of this line the CPU can't read (bit k = cycle k+1) */
  
-@@ -513,10 +529,15 @@ static void commit_line(void)
+@@ -513,10 +530,15 @@ static void commit_line(void)
      if (s_out == NULL) {
          return;
      }
@@ -844,7 +854,7 @@ index b9c7426..573a019 100644
          h = (h ^ w[i]) * 16777619u;
      }
      if (h == s_hash[y]) {
-@@ -524,9 +545,9 @@ static void commit_line(void)
+@@ -524,9 +546,9 @@ static void commit_line(void)
      }
      s_hash[y] = h;
      /* Advance both pointers; avoid recomputing the output index per pair. */
@@ -856,7 +866,7 @@ index b9c7426..573a019 100644
      while (p < end) {
          o[0] = s_rgb[p[0]] | ((uint32_t)s_rgb[p[1]] << 16);
          o[1] = s_rgb[p[2]] | ((uint32_t)s_rgb[p[3]] << 16);
-@@ -654,7 +675,7 @@ static void badline_maybe_from_d011(void)
+@@ -654,7 +676,7 @@ static void badline_maybe_from_d011(void)
          return;                         /* already fetching this line */
      }
      s_badline = true;
@@ -865,7 +875,7 @@ index b9c7426..573a019 100644
      s_badline_count++;
      s_d011_bl++;
  #endif
-@@ -682,7 +703,7 @@ void vic_line_start(int line)
+@@ -682,7 +704,7 @@ void vic_line_start(int line)
              }
          }
      }
@@ -874,7 +884,7 @@ index b9c7426..573a019 100644
      if (line == 0) {
          s_badline_count = 0;
          s_d011_bl = 0;
-@@ -692,13 +713,13 @@ void vic_line_start(int line)
+@@ -692,13 +714,13 @@ void vic_line_start(int line)
      s_badline = badline_condition();
      s_vc = s_vcbase;
      if (s_badline) {
@@ -890,12 +900,12 @@ index b9c7426..573a019 100644
      if (line == 100) {                  /* Padua logo mid-height */
          s_diag_d011 = r[0x11];
          s_diag_d016 = r[0x16];
-@@ -710,7 +731,13 @@ void vic_line_start(int line)
+@@ -710,7 +732,13 @@ void vic_line_start(int line)
      }
  #endif
      int y = line - WIN_Y0;
 +#ifdef CBM_FRAME_CROP
-+    int fy = y - CBM_FRAME_Y0;
++    int fy = y - s_frame_y0;
 +    s_out = y < 0 || y >= CBM_SCREEN_HEIGHT ? NULL
 +        : fy >= 0 && fy < CBM_FRAME_H ? cbm.cfg.frame + fy * CBM_FRAME_W : s_off_frame;
 +#else
@@ -904,7 +914,7 @@ index b9c7426..573a019 100644
      s_x = 0;
  }
  
-@@ -759,7 +786,7 @@ void vic_line_end(void)
+@@ -759,7 +787,7 @@ void vic_line_end(void)
      } else if (s_line == (rsel ? 51 : 55) && (r[0x11] & 0x10)) {
          s_vborder = false;
      }
@@ -913,7 +923,7 @@ index b9c7426..573a019 100644
      /* Sample after the CPU finished the line (raster IRQs have run). */
      if (s_line < 312) {
          s_diag_bg1[s_line] = r[0x22] & 15;
-@@ -809,7 +836,7 @@ void vic_frame_end(void)
+@@ -809,7 +837,7 @@ void vic_frame_end(void)
          s_dirty = false;
          s_sig++;
      }
@@ -922,7 +932,7 @@ index b9c7426..573a019 100644
      /* Host: CBM_VIC_DIAG=<frame> prints one sample of VIC state */
      {
          static int want = -2;
-@@ -921,7 +948,7 @@ void vic_write(uint8_t reg, uint8_t v)
+@@ -921,7 +949,7 @@ void vic_write(uint8_t reg, uint8_t v)
          break;
      case 0x12:
          r[0x12] = v;
@@ -931,7 +941,7 @@ index b9c7426..573a019 100644
          s_diag_w12++;
  #endif
          raster_compare();
-@@ -953,7 +980,7 @@ void vic_write(uint8_t reg, uint8_t v)
+@@ -953,7 +981,7 @@ void vic_write(uint8_t reg, uint8_t v)
          break;
      default:
          if (reg < 0x2F) {
@@ -940,7 +950,7 @@ index b9c7426..573a019 100644
              if (reg == 0x22) {
                  s_diag_w22++;
              } else if (reg == 0x23) {
-@@ -970,14 +997,41 @@ void vic_write(uint8_t reg, uint8_t v)
+@@ -970,14 +998,57 @@ void vic_write(uint8_t reg, uint8_t v)
      }
  }
  
@@ -951,6 +961,22 @@ index b9c7426..573a019 100644
 +    s_hash = s_hash_slot[slot];
 +    s_key = s_key_slot[slot];
 +    s_key_border = s_key_border_slot[slot];
++}
++
++void cbm_frame_shift(int y0)
++{
++    if (y0 < 0) {
++        y0 = 0;
++    }
++    if (y0 > CBM_SCREEN_HEIGHT - CBM_FRAME_H) {
++        y0 = CBM_SCREEN_HEIGHT - CBM_FRAME_H;
++    }
++    if (y0 != s_frame_y0) {
++        s_frame_y0 = y0;
++        for (int i = 0; i < CBM_FRAME_SLOTS; i++) {
++            cbm_frame_forget(i);        /* every line lands elsewhere now */
++        }
++    }
 +}
 +
 +void cbm_frame_forget(int slot)
@@ -982,7 +1008,7 @@ index b9c7426..573a019 100644
      vic_reset();
  }
  
-@@ -998,7 +1052,13 @@ void vic_reset(void)
+@@ -998,7 +1069,13 @@ void vic_reset(void)
      vic_d02f = 0xFF;
      vic_d030 = 0xFC;
      s_dirty = true;

@@ -84,10 +84,25 @@ Las flechas son las teclas de cursor, `Rst` es RESTORE, `X` cierra y
 **D8** lista las imágenes de disco de la carpeta del juego para meter otra
 en la unidad 8, para juegos de varios discos. GAME también lo cierra.
 
+**El menú de pausa** (PAUSE/SET) tiene, además de lo de retro-go:
+- **Joystick:** puerto 2 o 1. La mayoría de juegos leen el 2; Maniac
+  Mansion y Zak McKracken, el 1.
+- **Screen** (pantalla): dónde quedan las 240 líneas: *Middle* (20 líneas
+  de borde arriba y abajo), *Top* (40 arriba) o *Bottom* (40 abajo, para
+  juegos con sprites en el borde de abajo). Las 200 líneas del C64 se ven
+  enteras en las tres.
+- **Tape**, **Rewind tape** y **Fast tape** para una `.tap`.
+
+El puerto de joystick y la pantalla se guardan para cada juego, en
+`/data/c64/<juego>.cfg`.
+
 ## Qué hace y qué no todavía
 
-- **Imagen:** la pantalla de 320 x 200 y 20 líneas de borde arriba y
-  abajo, 320 x 240, píxel a píxel. Los bordes laterales quedan fuera.
+- **Imagen:** la pantalla de 320 x 200 y 40 líneas de borde (20 arriba y
+  20 abajo, o como las ponga *Screen* en el menú de pausa), 320 x 240,
+  píxel a píxel. Los bordes laterales quedan fuera. La pantalla de la
+  consola se pone a 50 Hz, el ritmo del propio C64, así que el scroll va
+  suave y cada fotograma tiene sus 20 ms enteros.
 - **Sonido:** el SID a 31200 Hz.
 - **Velocidad:** un C64 PAL, 50 fotogramas por segundo.
 - **Aún no:** grabar en cinta, partidas guardadas de retro-go, el C128.
