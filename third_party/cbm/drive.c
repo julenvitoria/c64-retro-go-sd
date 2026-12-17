@@ -487,7 +487,11 @@ static void disk_bytes(drive_t *d)
     uint8_t pb = via_port_out(&d->via2, 1);
     int cycles_per_byte = (32 - 2 * ((pb >> 5) & 3)) * d->speed;
     int ht = track_index(d, d->half_track);
+#ifdef CBM_LAZY_GCR
+    uint8_t *t = d->inserted ? gcr_track(d->disk, ht) : NULL;
+#else
     uint8_t *t = d->inserted ? d->disk->track[ht] : NULL;
+#endif
     uint16_t len = d->inserted ? d->disk->len[ht] : 0;
     bool writing = !via_cb2(&d->via2);
     while (d->next_byte <= d->cpu.cycles) {

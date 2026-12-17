@@ -201,6 +201,11 @@ static void decode_track(const uint8_t *t, uint16_t len, int track, int sides, u
 bool gcr_read_sector(const gcr_disk_t *d, int track, int sector, uint8_t *out)
 {
     int i = d->g64 ? (track - 1) * 2 : track_index(track, d->sides);
+#ifdef CBM_LAZY_GCR
+    if (track >= 1 && i < GCR_HALF_TRACKS * 2) {
+        gcr_track((gcr_disk_t *)d, i);          /* (the cache changes, not the disk) */
+    }
+#endif
     if (track < 1 || i >= GCR_HALF_TRACKS * 2 || d->track[i] == NULL || d->len[i] == 0) {
         return false;
     }
@@ -267,9 +272,91 @@ void gcr_free(gcr_disk_t *d)
         free(d->track[i]);
     }
     free(d->image);
+#ifdef CBM_LAZY_GCR
+    free(d->errors);
+#endif
     memset(d, 0, sizeof(*d));
 }
 
+#ifdef CBM_LAZY_GCR
+/* A G64 track the drive wrote, into its file now (its GCR is let go) */
+static bool write_g64_track(gcr_disk_t *d, int i)
+{
+    if (d->wp) {
+        return true;
+    }
+    FILE *fp = fopen(d->path, "r+b");
+    bool ok = fp && fseek(fp, d->file_off[i], SEEK_SET) == 0 && fwrite(d->track[i], 1, d->len[i], fp) == d->len[i];
+    if (fp) {
+        fclose(fp);
+    }
+    return ok;
+}
+
+/* track i's GCR let go: what the drive wrote on it kept first */
+static void drop_track(gcr_disk_t *d, int i)
+{
+    if (d->dirty[i] && d->track[i]) {
+        if (d->g64) {
+            if (!write_g64_track(d, i)) {
+                CBM_LOG("can't write %s", d->path);
+            }
+        } else {
+            int side = i >= GCR_HALF_TRACKS, half = i % GCR_HALF_TRACKS;
+            uint32_t written = 0;
+            decode_track(d->track[i], d->len[i], half / 2 + 1 + side * 35, d->sides, d->image, &written);
+            if (written) {
+                d->written[i] = true;
+            }
+        }
+        d->dirty[i] = false;
+    }
+    free(d->track[i]);
+    d->track[i] = NULL;
+}
+
+uint8_t *gcr_track(gcr_disk_t *d, int i)
+{
+    if (i < 0 || i >= GCR_HALF_TRACKS * 2 || d->len[i] == 0) {
+        return NULL;
+    }
+    if (d->track[i]) {
+        if (d->cache[0] != i) {                 /* the most recent first */
+            d->cache[1] = d->cache[0];
+            d->cache[0] = (int16_t)i;
+        }
+        return d->track[i];
+    }
+    uint8_t *t = NULL;
+    if (d->g64) {
+        FILE *fp = fopen(d->path, "rb");
+        t = fp ? cbm_malloc(d->len[i]) : NULL;
+        if (t && (fseek(fp, d->file_off[i], SEEK_SET) != 0 || fread(t, 1, d->len[i], fp) != d->len[i])) {
+            free(t);
+            t = NULL;
+        }
+        if (fp) {
+            fclose(fp);
+        }
+    } else {
+        int side = i >= GCR_HALF_TRACKS, half = i % GCR_HALF_TRACKS;
+        uint16_t len;
+        t = encode_track(d->image, half / 2 + 1 + side * 35, d->sides, d->errors, d->id, &len);
+    }
+    if (t == NULL) {
+        return NULL;
+    }
+    if (d->cache[1] >= 0) {
+        drop_track(d, d->cache[1]);
+    }
+    d->cache[1] = d->cache[0];
+    d->cache[0] = (int16_t)i;
+    d->track[i] = t;
+    return t;
+}
+#endif
+
+#ifndef CBM_LAZY_GCR   /* (the lazy build reads the file itself: load_g64_file(), load_d64_file()) */
 static bool load_g64(gcr_disk_t *d, const uint8_t *f, long size)
 {
     if (size < 12 || memcmp(f, "GCR-1541", 8) != 0) {
@@ -345,6 +432,85 @@ static bool load_d64(gcr_disk_t *d, const uint8_t *f, long size, bool d71)
     d->sides = sides;
     return true;
 }
+#endif
+
+#ifdef CBM_LAZY_GCR
+static bool read_at(FILE *fp, long off, void *buf, size_t n)
+{
+    return fseek(fp, off, SEEK_SET) == 0 && fread(buf, 1, n, fp) == n;
+}
+
+/* load_g64() from the file: the table and each track's length */
+static bool load_g64_file(gcr_disk_t *d, FILE *fp, long size)
+{
+    uint8_t h[12];
+    if (size < 12 || !read_at(fp, 0, h, 12) || memcmp(h, "GCR-1541", 8) != 0) {
+        return false;
+    }
+    int tracks = h[9] > GCR_HALF_TRACKS ? GCR_HALF_TRACKS : h[9];
+    for (int i = 0; i < tracks; i++) {
+        uint8_t o[4], l[2];
+        if (!read_at(fp, 12 + i * 4, o, 4)) {
+            return false;
+        }
+        uint32_t off = o[0] | (o[1] << 8) | (o[2] << 16) | ((uint32_t)o[3] << 24);
+        if (off == 0 || off + 2 > (uint32_t)size || !read_at(fp, off, l, 2)) {
+            continue;
+        }
+        uint16_t len = l[0] | (l[1] << 8);
+        if (len == 0 || off + 2 + len > (uint32_t)size) {
+            continue;
+        }
+        d->len[i] = len;
+        d->file_off[i] = off + 2;
+    }
+    d->g64 = true;
+    return true;
+}
+
+/* load_d64() from the file: the sectors straight into the image */
+static bool load_d64_file(gcr_disk_t *d, FILE *fp, long size, bool d71)
+{
+    int tracks, sides = d71 ? 2 : 1;
+    bool errors = false;
+    if (d71) {
+        if (size != 349696 && size != 351062) {
+            return false;
+        }
+        tracks = 70;
+        errors = size == 351062;
+    } else {
+        switch (size) {
+        case 174848: tracks = 35; break;
+        case 175531: tracks = 35; errors = true; break;
+        case 196608: tracks = 40; break;
+        case 197376: tracks = 40; errors = true; break;
+        default: return false;
+        }
+    }
+    uint32_t blocks = 0;
+    for (int t = 1; t <= tracks; t++) {
+        blocks += gcr_sectors(t, sides);
+    }
+    d->image = cbm_malloc(blocks * 256);
+    if (d->image == NULL || !read_at(fp, 0, d->image, blocks * 256)) {
+        return false;
+    }
+    d->image_size = blocks * 256;
+    d->tracks = tracks;
+    if (errors && ((d->errors = cbm_malloc(blocks)) == NULL || !read_at(fp, blocks * 256, d->errors, blocks))) {
+        return false;
+    }
+    const uint8_t *bam = d->image + sector_offset(18, 0, sides);
+    d->id[0] = bam[0xA2];
+    d->id[1] = bam[0xA3];
+    for (int t = 1; t <= tracks; t++) {
+        d->len[track_index(t, sides)] = zone_bytes[gcr_zone(t, sides)];
+    }
+    d->sides = sides;
+    return true;
+}
+#endif
 
 bool gcr_load(gcr_disk_t *d, const char *path)
 {
@@ -354,6 +520,9 @@ bool gcr_load(gcr_disk_t *d, const char *path)
         tables = true;
     }
     memset(d, 0, sizeof(*d));
+#ifdef CBM_LAZY_GCR
+    d->cache[0] = d->cache[1] = -1;
+#endif
     FILE *fp = fopen(path, "rb");
     if (fp == NULL) {
         return false;
@@ -361,6 +530,17 @@ bool gcr_load(gcr_disk_t *d, const char *path)
     fseek(fp, 0, SEEK_END);
     long size = ftell(fp);
     fseek(fp, 0, SEEK_SET);
+#ifdef CBM_LAZY_GCR
+    /* read straight into the image, or (a G64) only its table and its
+       tracks' lengths: the tracks are made as the head comes to them */
+    bool ok = has_ext(path, ".g64") ? load_g64_file(d, fp, size)
+                                    : load_d64_file(d, fp, size, has_ext(path, ".d71"));
+    fclose(fp);
+    if (has_ext(path, ".g64")) {
+        d->sides = 1;
+    }
+    uint8_t *f = NULL;
+#else
     uint8_t *f = size > 0 && size <= 1024 * 1024 ? cbm_malloc(size) : NULL;
     bool ok = f && fread(f, 1, size, fp) == (size_t)size;
     fclose(fp);
@@ -372,6 +552,7 @@ bool gcr_load(gcr_disk_t *d, const char *path)
             ok = load_d64(d, f, size, has_ext(path, ".d71"));
         }
     }
+#endif
     free(f);
     if (!ok) {
         gcr_free(d);
@@ -392,6 +573,11 @@ bool gcr_dirty(const gcr_disk_t *d)
         if (d->dirty[i]) {
             return true;
         }
+#ifdef CBM_LAZY_GCR
+        if (d->written[i]) {
+            return true;
+        }
+#endif
     }
     return false;
 }
@@ -407,6 +593,17 @@ bool gcr_flush(gcr_disk_t *d, uint32_t *sectors_written)
     }
     bool ok = true;
     for (int i = 0; i < GCR_HALF_TRACKS * 2 && ok; i++) {
+#ifdef CBM_LAZY_GCR
+        if (d->written[i] && !(d->dirty[i] && d->track[i])) {   /* decoded on its way out */
+            d->written[i] = false;
+            int side = i >= GCR_HALF_TRACKS, half = i % GCR_HALF_TRACKS;
+            int track = half / 2 + 1 + side * 35;
+            uint32_t off = sector_offset(track, 0, d->sides), n = gcr_sectors(track, d->sides) * 256;
+            ok = fseek(fp, off, SEEK_SET) == 0 && fwrite(d->image + off, 1, n, fp) == n;
+            continue;
+        }
+        d->written[i] = false;
+#endif
         if (!d->dirty[i] || d->track[i] == NULL) {
             continue;
         }

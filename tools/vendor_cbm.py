@@ -17,7 +17,15 @@ What is copied:
   directory reader for "blocks free" (diskspace).
 
 Not copied: the ESP32 board code (esp32cbm's main/, esp32emu's boards,
-display, network...). third_party/UPSTREAM records the commits. Then
+display, network...).
+
+patches/cbm-console.patch:
+- CBM_LAZY_GCR: a disk's GCR tracks made when the head comes to them, two
+  at a time, instead of the whole disk at insertion (252 KB for a D64);
+  a track the drive wrote is decoded back into the image as it is let go
+  (and a G64's written to its file); a D64 is read straight into its image,
+  a G64 only for its table. Saves, loads and the directory checked to give
+  the same screens and the same written D64 as without it. third_party/UPSTREAM records the commits. Then
 patches/*.patch are applied, in name order: what the console needs changed,
 each behind a define that is off by default. To change one: edit
 third_party/, then write the patch again from the pristine copy

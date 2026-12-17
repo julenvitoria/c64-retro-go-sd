@@ -19,9 +19,25 @@ typedef struct gcr_disk {
     uint32_t file_off[GCR_HALF_TRACKS * 2];     /* G64 */
     uint8_t *image;                     /* D64/D71: the sectors */
     uint32_t image_size;
+#ifdef CBM_LAZY_GCR
+    /* Tracks made when the head comes to them (gcr_track()), at most
+     * GCR_CACHE at a time: a whole disk as GCR is 252 KB. A track the
+     * drive wrote is decoded back into the image as it goes (written[], for
+     * gcr_flush()); a G64's track is read from its file, and written back to
+     * it as it goes.
+     */
+    uint8_t *errors;                    /* D64/D71: the error bytes, or NULL */
+    uint8_t id[2];                      /* the disk ID, for the headers */
+    bool written[GCR_HALF_TRACKS * 2];  /* decoded into the image, not yet in the file */
+    int16_t cache[2];                   /* the half tracks made, most recent first; -1 */
+#endif
 } gcr_disk_t;
 
 bool gcr_load(gcr_disk_t *d, const char *path);
+#ifdef CBM_LAZY_GCR
+/* half track i's GCR, made now if it is not (NULL: nothing there) */
+uint8_t *gcr_track(gcr_disk_t *d, int i);
+#endif
 void gcr_free(gcr_disk_t *d);
 bool gcr_dirty(const gcr_disk_t *d);
 bool gcr_flush(gcr_disk_t *d, uint32_t *sectors_written);
