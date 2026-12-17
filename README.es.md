@@ -24,7 +24,7 @@ Necesitas el firmware retro-go SD v2.0.0-rc1 o posterior.
 /bios/c64/kernal.rom
 /bios/c64/chargen.rom
 /bios/c64/1541.rom             <- la de la unidad, para los discos
-/roms/c64/juego.d64            <- juegos: .d64 .g64 .d71 .prg .t64 .crt
+/roms/c64/juego.d64            <- juegos: .d64 .g64 .d71 .prg .t64 .crt .tap
 ```
 
 En el menú es la pestaña **Commodore 64**.
@@ -56,6 +56,13 @@ Juegos gratuitos para empezar: [wagiminator/C64-Games](https://github.com/wagimi
 - **Cartuchos** (`.crt`: normal, Ocean, Fun Play, Super Games, System 3,
   Dinamic, Magic Desk, Simons' BASIC, EasyFlash de solo lectura): arrancan
   solos; se leen desde la flash, así que caben también los grandes.
+- **Cintas** (`.tap`): se reproducen en el C64 como lo hace el datasette,
+  pulso a pulso, así que también funcionan los cargadores turbo: el core
+  escribe `LOAD` con PLAY pulsado, y `RUN` al terminar la carga. Una cinta
+  tarda lo que tardaba: minutos. El menú de pausa tiene PLAY/STOP,
+  rebobinar (para juegos que cargan más de la cinta después) y **Fast
+  tape**, que hace correr el C64 todo lo rápido que puede la consola
+  mientras se mueve la cinta, sin sonido, y pulsa C= en FOUND.
 
 ## Controles
 
@@ -75,7 +82,7 @@ Juegos gratuitos para empezar: [wagiminator/C64-Games](https://github.com/wagimi
 - **Sonido:** el SID a 31200 Hz.
 - **Velocidad:** un C64 PAL, 50 fotogramas por segundo.
 - **Aún no:** teclado en pantalla (para juegos que necesitan más teclas
-  que botones hay), cintas (`.tap`), cambiar de disco durante una partida,
+  que botones hay), cambiar de disco durante una partida, grabar en cinta,
   partidas guardadas de retro-go, el C128.
 
 ## Compilar
@@ -91,7 +98,8 @@ make -C port    # port/c64.bin, con la toolchain de Arm (GCC_PATH=...)
   más [`patches/cbm-console.patch`](patches/cbm-console.patch): cada cambio
   tras un define apagado por defecto -- los discos pista a pista (252 KB
   menos por D64), la imagen de 320 x 240 dibujada directamente en la
-  pantalla, los cartuchos leídos en su sitio.
+  pantalla, los cartuchos leídos en su sitio, los enganches del datasette.
+- [`src/tape.c`](src/tape.c): el datasette, escrito para este core.
 - [`port/`](port): la parte de la consola -- pantalla, sonido, botones, la
   memoria, el arranque automático.
 - [`tests/regress.py`](tests/regress.py): lo que ejecuta `make test`.

@@ -209,6 +209,32 @@ void cbm_cart_eject(void);
 const char *cbm_cart_path(void);
 const char *cbm_cart_info(void);            /* "Ocean, 128 KB" */
 
+#ifdef CBM_TAPE
+/* ---- The datasette (.TAP: versions 0 and 1, PAL) ----
+ *
+ * The tape is played into CIA 1's FLAG at the pulses' cycles while the
+ * C64 runs the motor and PLAY is down: the KERNAL's LOAD and the turbo
+ * loaders read it as they would a real one. Read-only. Not while
+ * cbm_run_frame() runs.
+ */
+bool cbm_tape_insert(const char *path);
+/* The same from a .TAP already in memory, read where it is (it must stay
+ * there while inserted): a console's file mapped from flash
+ */
+bool cbm_tape_insert_image(const uint8_t *file, uint32_t size, const char *path);
+void cbm_tape_eject(void);
+void cbm_tape_play(bool down);      /* PLAY down (true) or STOP */
+void cbm_tape_rewind(void);
+
+typedef struct {
+    bool present, play, motor;
+    bool moving;                    /* PLAY and the motor: the pulses come */
+    uint32_t pos, size;             /* bytes of pulses read, of all */
+} cbm_tape_status_t;
+
+void cbm_tape_status(cbm_tape_status_t *status);
+#endif
+
 /* ---- Programs (.PRG, .T64): into memory as LOAD would put them, then
  * RUN (typed) for BASIC programs. Not while cbm_run_frame() runs.
  */

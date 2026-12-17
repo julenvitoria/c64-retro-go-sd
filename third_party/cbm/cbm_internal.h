@@ -96,6 +96,9 @@ void cia_update(cia_t *cia);            /* timers up to *now */
 void cia_update_to(cia_t *cia, uint64_t now);
 void cia_tod_tick(cia_t *cia);          /* 50 Hz */
 void cia_sdr_in(cia_t *cia, uint8_t byte);  /* a byte shifted in */
+#ifdef CBM_TAPE
+void cia_flag_in(cia_t *cia, uint64_t at);  /* a falling edge on FLAG at cycle at (<= now) */
+#endif
 uint8_t cia_port_value(cia_t *cia, int port);   /* what the pins read */
 
 /* ---- vic.c: VIC-II (6569 PAL) ---- */
@@ -186,6 +189,16 @@ void cart_io_write(uint16_t addr, uint8_t v);
 const uint8_t *cart_roml(void);         /* 8 KB at $8000 (NULL: none) */
 const uint8_t *cart_romh(void);         /* 8 KB at $A000 or $E000 */
 void cart_reset(void);
+
+#ifdef CBM_TAPE
+/* ---- tape.c: the datasette (the core's own, src/tape.c) ---- */
+
+bool tape_sense(void);                  /* a key down on the datasette (PLAY) */
+void tape_motor(bool on, uint64_t now); /* the 6510's bit 5 */
+uint64_t tape_next(void);               /* the next pulse's edge (UINT64_MAX: none) */
+void tape_run(uint64_t now);            /* the edges due by then, into CIA 1's FLAG */
+void cbm_tape_changed(void);            /* (cbm.c) PLAY or the tape changed: the port and the events */
+#endif
 
 /* ---- cbm.c: the machine ---- */
 

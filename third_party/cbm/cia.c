@@ -545,6 +545,15 @@ void cia_write(cia_t *c, uint8_t reg, uint8_t v)
     schedule(c);
 }
 
+#ifdef CBM_TAPE
+void cia_flag_in(cia_t *c, uint64_t at)
+{
+    cia_update(c);
+    flag(c, ICR_FLAG, at);
+    cia_update(c);                      /* the line, if it is due already */
+}
+#endif
+
 void cia_sdr_in(cia_t *c, uint8_t byte)
 {
     cia_update(c);

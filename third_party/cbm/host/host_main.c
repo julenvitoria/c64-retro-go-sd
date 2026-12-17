@@ -239,6 +239,17 @@ static void run_script(uint32_t frame)
             cbm_joystick(s_joy_port, strtoul(l->arg, NULL, 0));
         } else if (strcmp(l->cmd, "shot") == 0) {
             write_ppm(l->arg);
+#ifdef CBM_TAPE
+        } else if (strcmp(l->cmd, "tape") == 0) {
+            /* tape play | stop | rewind | <file> */
+            if (strcmp(l->arg, "play") == 0 || strcmp(l->arg, "stop") == 0) {
+                cbm_tape_play(l->arg[0] == 'p');
+            } else if (strcmp(l->arg, "rewind") == 0) {
+                cbm_tape_rewind();
+            } else if (!cbm_tape_insert(l->arg)) {
+                fprintf(stderr, "can't use %s\n", l->arg);
+            }
+#endif
         } else if (strcmp(l->cmd, "insert") == 0) {
             int d = 0, at = 0;
             sscanf(l->arg, "%d %n", &d, &at);
@@ -366,6 +377,11 @@ int main(int argc, char **argv)
     if (getenv("CBM_CART") && !cbm_cart_insert(getenv("CBM_CART"))) {
         fprintf(stderr, "can't use %s\n", getenv("CBM_CART"));
     }
+#ifdef CBM_TAPE
+    if (getenv("CBM_TAPE") && !cbm_tape_insert(getenv("CBM_TAPE"))) {
+        fprintf(stderr, "can't use %s\n", getenv("CBM_TAPE"));
+    }
+#endif
     if (getenv("CBM_SCRIPT")) {
         load_script(getenv("CBM_SCRIPT"));
     }

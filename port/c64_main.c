@@ -3,8 +3,9 @@
    The firmware loads this core into RAM_EMU and calls app_main(); the game
    is the selected file in /roms/c64: a disk (.d64 .g64 .d71, drive 8, then
    LOAD"*",8,1 and RUN typed), a program (.prg .t64, put in memory as LOAD
-   would, then RUN) or a cartridge (.crt, which starts itself: read where
-   the firmware maps the file from its flash, not copied). The C64's
+   would, then RUN), a cartridge (.crt, which starts itself: read where
+   the firmware maps the file from its flash, not copied) or a tape (.tap,
+   from the flash too: LOAD typed and PLAY pressed, then RUN). The C64's
    ROMs come from /bios/c64 (see README: they are not part of this core).
 
    Screen: the VIC-II draws its 320 x 240 middle (the 320 x 200 and 20 lines
@@ -61,6 +62,7 @@ volatile uint32_t c64_heap_size, c64_heap_used, c64_heap_peak;
 volatile uint32_t c64_cyc_mean, c64_cyc_max;    /* DWT cycles of a frame's emulation, last 64 frames */
 volatile uint32_t c64_snd_under;                /* samples the DMA found the ring without */
 volatile uint32_t c64_autostart;                /* the autostart's step (AUTO_*) */
+volatile uint32_t c64_fast_frames;              /* frames run beyond the shown ones (fast tape) */
 enum { ST_ENTRY = 1, ST_HEAP, ST_ROMS, ST_INIT, ST_LOADED, ST_RUNNING, ST_FAILED = 0xDEAD };
 
 static void fail(const char *what, const char *detail);
@@ -248,7 +250,7 @@ static void audio_pace(void)
    SELECT is RUN/STOP. PAUSE/SET stays the firmware's menu. */
 static int joy_port = 2;
 
-enum { KEY_RETURN = 1, KEY_F1 = 4, KEY_SPACE = 60, KEY_RUN_STOP = 63 };
+enum { KEY_RETURN = 1, KEY_F1 = 4, KEY_SPACE = 60, KEY_CBM = 61, KEY_RUN_STOP = 63 };
 
 static void input(const odroid_gamepad_state_t *joy)
 {
@@ -294,9 +296,68 @@ static bool joy_port_cb(odroid_dialog_choice_t *option, odroid_dialog_event_t ev
     return false;
 }
 
+/* The datasette from the pause menu: PLAY/STOP, rewind, and fast loading
+   -- while the tape moves, as many frames as fit in a frame's time are run,
+   only the last shown, without sound (off at first: a tape takes as long
+   as on the machine). The choice is kept (odroid_settings). */
+#define FAST_KEY "C64FastTape"
+#ifndef C64_FAST_TAPE_DEFAULT
+#define C64_FAST_TAPE_DEFAULT 0             /* (1: a build for tests under gwemu) */
+#endif
+static bool fast_tape;
+static char tape_value[8], fast_value[4];
+
+static void tape_values(void)
+{
+    cbm_tape_status_t t;
+    cbm_tape_status(&t);
+    if (t.size) snprintf(tape_value, sizeof tape_value, "%s %u%%", t.play ? "PLAY" : "STOP",
+                         (unsigned)((uint64_t)t.pos * 100 / t.size));
+    else snprintf(tape_value, sizeof tape_value, "-");
+    snprintf(fast_value, sizeof fast_value, "%s", fast_tape ? "On" : "Off");
+}
+
+static bool tape_cb(odroid_dialog_choice_t *option, odroid_dialog_event_t event, uint32_t repeat)
+{
+    (void)option; (void)repeat;
+    if (event == ODROID_DIALOG_PREV || event == ODROID_DIALOG_NEXT || event == ODROID_DIALOG_ENTER) {
+        cbm_tape_status_t t;
+        cbm_tape_status(&t);
+        cbm_tape_play(!t.play);
+    }
+    tape_values();
+    return false;
+}
+
+static bool rewind_cb(odroid_dialog_choice_t *option, odroid_dialog_event_t event, uint32_t repeat)
+{
+    (void)option; (void)repeat;
+    if (event == ODROID_DIALOG_ENTER) cbm_tape_rewind();
+    tape_values();
+    return false;
+}
+
+static bool fast_cb(odroid_dialog_choice_t *option, odroid_dialog_event_t event, uint32_t repeat)
+{
+    (void)option; (void)repeat;
+    if (event == ODROID_DIALOG_PREV || event == ODROID_DIALOG_NEXT || event == ODROID_DIALOG_ENTER) {
+        fast_tape = !fast_tape;
+        odroid_settings_app_int32_set(FAST_KEY, fast_tape);
+    }
+    tape_values();
+    return false;
+}
+
+static bool tape_moving(void)
+{
+    cbm_tape_status_t t;
+    cbm_tape_status(&t);
+    return t.moving;
+}
+
 /* ------------------------------------------------------------- the game file */
 
-enum { KIND_DISK, KIND_PROGRAM, KIND_CART };
+enum { KIND_DISK, KIND_PROGRAM, KIND_CART, KIND_TAPE };
 
 static bool has_ext(const char *path, const char *ext)
 {
@@ -311,13 +372,15 @@ static int kind_of(const char *path)
 {
     if (has_ext(path, ".d64") || has_ext(path, ".g64") || has_ext(path, ".d71")) return KIND_DISK;
     if (has_ext(path, ".crt")) return KIND_CART;
+    if (has_ext(path, ".tap")) return KIND_TAPE;
     return KIND_PROGRAM;
 }
 
 /* Autostart: wait for BASIC's READY (the KERNAL waiting for a key, at
-   $E5CD-$E5D4), then a disk gets LOAD"*",8,1 typed, and RUN once the load
-   is over and BASIC waits again (a program that starts itself never comes
-   back there); a program is put in memory and RUN. */
+   $E5CD-$E5D4), then a disk gets LOAD"*",8,1 typed, a tape LOAD with PLAY
+   pressed on the datasette, and RUN once the load is over and BASIC waits
+   again with the drive or the tape still (a program that starts itself
+   never comes back there); a program is put in memory and RUN. */
 enum { AUTO_BOOT = 1, AUTO_LOADING, AUTO_DONE };
 static int game_kind;
 static const char *game_path;
@@ -335,8 +398,9 @@ static void autostart(void)
     switch (c64_autostart) {
     case AUTO_BOOT:
         if (!basic_waiting()) return;
-        if (game_kind == KIND_DISK) {
-            cbm_type("load\"*\",8,1\n");
+        if (game_kind == KIND_DISK || game_kind == KIND_TAPE) {
+            cbm_type(game_kind == KIND_DISK ? "load\"*\",8,1\n" : "load\n");
+            if (game_kind == KIND_TAPE) cbm_tape_play(true);
             auto_quiet = 0;
             c64_autostart = AUTO_LOADING;
         } else {
@@ -345,11 +409,26 @@ static void autostart(void)
         }
         return;
     case AUTO_LOADING:
+        /* fast tape: FOUND waits for the C= key (or 11 s) at $E4E0-$E4EA,
+           which the console does not have -- pressed here */
+        if (game_kind == KIND_TAPE && fast_tape) {
+            static int cbm_key_down;
+            cbm_status_t st;
+            cbm_get_status(&st);
+            if (!cbm_key_down && st.pc >= 0xE4E0 && st.pc <= 0xE4EA) {
+                cbm_key(KEY_CBM, true);
+                cbm_key_down = 3;
+            } else if (cbm_key_down && --cbm_key_down == 0) {
+                cbm_key(KEY_CBM, false);
+            }
+        }
         /* waiting again, the drive quiet, for a second */
         if (basic_waiting()) {
             cbm_disk_status_t d;
             cbm_disk_status(&d);
-            auto_quiet = d.motor[0] ? 0 : auto_quiet + 1;
+            cbm_tape_status_t t;
+            cbm_tape_status(&t);
+            auto_quiet = d.motor[0] || t.moving ? 0 : auto_quiet + 1;
         } else {
             auto_quiet = 0;
         }
@@ -520,6 +599,13 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
     c64_stage = ST_INIT;
 
     if (game_kind == KIND_DISK && !cbm_disk_insert(0, game_path)) fail("cannot read the disk", game_path);
+    if (game_kind == KIND_TAPE) {
+        /* read where the firmware maps it from the flash, as a cartridge */
+        uint32_t size = ACTIVE_FILE->size;
+        const uint8_t *tap = odroid_overlay_cache_file_in_flash(game_path, &size, false);
+        if (!tap || !cbm_tape_insert_image(tap, size, game_path)) fail("cannot use the tape", game_path);
+        fast_tape = odroid_settings_app_int32_get(FAST_KEY, C64_FAST_TAPE_DEFAULT) != 0;
+    }
     if (game_kind == KIND_CART) {
         /* read where the firmware maps it from the flash (cached there once) */
         uint32_t size = ACTIVE_FILE->size;
@@ -543,8 +629,12 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
         common_emu_frame_loop();
         odroid_gamepad_state_t joy;
         odroid_input_read_gamepad(&joy);
+        tape_values();
         odroid_dialog_choice_t options[] = {
             { 100, "Joystick", joy_value, 1, &joy_port_cb },
+            { 101, "Tape", tape_value, game_kind == KIND_TAPE, &tape_cb },
+            { 102, "Rewind tape", (char *)"", game_kind == KIND_TAPE, &rewind_cb },
+            { 103, "Fast tape", fast_value, game_kind == KIND_TAPE, &fast_cb },
             ODROID_DIALOG_CHOICE_LAST,
         };
         common_emu_input_loop(&joy, options, &repaint);
@@ -555,6 +645,18 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
         uint32_t c0 = common_emu_get_dwt_cycles();
         cbm_run_frame();
         uint32_t c1 = common_emu_get_dwt_cycles();
+        if (fast_tape && tape_moving()) {
+            /* more frames while the tape moves, for up to a frame's time;
+               their sound is dropped */
+            uint32_t t0 = HAL_GetTick();
+            static int16_t drop[2 * 256];
+            while (tape_moving() && HAL_GetTick() - t0 < 1000 / FRAME_HZ - 4) {
+                while (cbm_audio_render(drop, 256) > 0) {}
+                cbm_run_frame();
+                c64_fast_frames++;
+                wdog_refresh();
+            }
+        }
         frame_end();
         audio_submit();
         disk_flush_when_quiet(false);

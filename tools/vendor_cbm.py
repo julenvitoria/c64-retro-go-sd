@@ -46,6 +46,10 @@ patches/cbm-console.patch:
   cbm_cart_insert() keeps the file it read) instead of copied into 64
   banks of 16 KB -- a megabyte for any cartridge. A chip under 8 KB is
   copied out, padded with $FF. Eleven cartridges give the same screens.
+- CBM_TAPE: the hooks for a datasette (the core's own src/tape.c): the
+  6510's port reads PLAY on bit 4 and runs the motor from bit 5, the
+  tape's next pulse is one more event of the run loop, and each pulse a
+  falling edge on CIA 1's FLAG (cia_flag_in()) at its cycle.
 - CBM_NO_HOST_DIAG: vic.c's host diagnostics (CBM_VIC_DIAG, a getenv and
   counters on every line and register write) left out of a build that is
   neither the ESP32's nor the PC runner's.

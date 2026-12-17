@@ -171,10 +171,85 @@ index 4df2eff..e3b5481 100644
      c.path[0] = 0;
      c.info[0] = 0;
 diff --git a/third_party/cbm/cbm.c b/third_party/cbm/cbm.c
-index f9732e5..d246c8f 100644
+index f9732e5..14353aa 100644
 --- a/third_party/cbm/cbm.c
 +++ b/third_party/cbm/cbm.c
-@@ -725,8 +725,8 @@ cbm_model_t cbm_model(void)
+@@ -144,6 +144,10 @@ uint8_t cbm_peek(uint16_t address)
+     return 0xFF;
+ }
+ 
++#ifdef CBM_TAPE
++static void update_events(void);
++#endif
++
+ /* The port's read values live in RAM $00/$01 (the CPU reads page 0 from
+  * RAM directly)
+  */
+@@ -156,6 +160,14 @@ static void port_changed(void)
+      */
+     cbm.port_float = (cbm.port_float & ~cbm.port_ddr) | (cbm.port_data & cbm.port_ddr & 0xC8);
+     uint8_t in = 0x17 | cbm.port_float;
++#ifdef CBM_TAPE
++    /* the datasette: bit 4 low while a key is down on it; bit 5 low (as an
++     * output, or not driven) runs its motor, as VICE has it */
++    if (tape_sense()) {
++        in &= ~0x10;
++    }
++    tape_motor(!(cbm.port_ddr & cbm.port_data & 0x20), cbm.clock);
++#endif
+     if (cbm.cfg.model == CBM_MODEL_C128) {
+         in = (in & ~0x40) | (input_caps_lock() ? 0 : 0x40);
+     }
+@@ -184,13 +196,28 @@ static void port_changed(void)
+     mem_update();                       /* (C128: may move page 0) */
+     cbm.zero_page[0] = cbm.port_ddr;
+     cbm.zero_page[1] = v;
++#ifdef CBM_TAPE
++    update_events();                    /* the motor may have started */
++#endif
++}
++
++#ifdef CBM_TAPE
++void cbm_tape_changed(void)
++{
++    port_changed();
+ }
++#endif
+ 
+ /* ---- I/O ---- */
+ 
+ static void update_events(void)
+ {
+     s_next_event = cbm.cia1.next_event < cbm.cia2.next_event ? cbm.cia1.next_event : cbm.cia2.next_event;
++#ifdef CBM_TAPE
++    if (tape_next() < s_next_event) {
++        s_next_event = tape_next();
++    }
++#endif
+     m6502_lower_until(&cbm.cpu, cbm_cpu_time(s_next_event));   /* the CPU stops there (from an I/O access) */
+ }
+ 
+@@ -603,6 +630,9 @@ void CBM_HOT cbm_run_frame(void)
+         uint64_t end = cbm.line_start + CBM_LINE_CYCLES;
+         while (cbm.clock < end) {
+             if (cbm.clock >= s_next_event) {
++#ifdef CBM_TAPE
++                tape_run(cbm.clock);
++#endif
+                 cia_update(&cbm.cia1);
+                 cia_update(&cbm.cia2);
+                 update_events();
+@@ -624,6 +654,9 @@ void CBM_HOT cbm_run_frame(void)
+                 /* an interrupt by the instruction's last cycle but one
+                  * comes after it, not after the next one
+                  */
++#ifdef CBM_TAPE
++                tape_run(poll);
++#endif
+                 cia_update_to(&cbm.cia1, poll);
+                 cia_update_to(&cbm.cia2, poll);
+                 update_events();
+@@ -725,8 +758,8 @@ cbm_model_t cbm_model(void)
  void cbm_screen_mode(int *width, int *height)
  {
      bool vdc = showing_vdc();
@@ -185,7 +260,7 @@ index f9732e5..d246c8f 100644
  }
  
  void cbm_render_line_rgb565(int y, uint16_t *dst)
-@@ -735,8 +735,8 @@ void cbm_render_line_rgb565(int y, uint16_t *dst)
+@@ -735,8 +768,8 @@ void cbm_render_line_rgb565(int y, uint16_t *dst)
          if (y >= 0 && y < CBM_VDC_HEIGHT) {
              memcpy(dst, cbm.cfg.vdc_frame + y * CBM_VDC_WIDTH, CBM_VDC_WIDTH * sizeof(uint16_t));
          }
@@ -196,6 +271,57 @@ index f9732e5..d246c8f 100644
      }
  }
  
+diff --git a/third_party/cbm/cbm_internal.h b/third_party/cbm/cbm_internal.h
+index 043cd7a..c4cdd8f 100644
+--- a/third_party/cbm/cbm_internal.h
++++ b/third_party/cbm/cbm_internal.h
+@@ -96,6 +96,9 @@ void cia_update(cia_t *cia);            /* timers up to *now */
+ void cia_update_to(cia_t *cia, uint64_t now);
+ void cia_tod_tick(cia_t *cia);          /* 50 Hz */
+ void cia_sdr_in(cia_t *cia, uint8_t byte);  /* a byte shifted in */
++#ifdef CBM_TAPE
++void cia_flag_in(cia_t *cia, uint64_t at);  /* a falling edge on FLAG at cycle at (<= now) */
++#endif
+ uint8_t cia_port_value(cia_t *cia, int port);   /* what the pins read */
+ 
+ /* ---- vic.c: VIC-II (6569 PAL) ---- */
+@@ -187,6 +190,16 @@ const uint8_t *cart_roml(void);         /* 8 KB at $8000 (NULL: none) */
+ const uint8_t *cart_romh(void);         /* 8 KB at $A000 or $E000 */
+ void cart_reset(void);
+ 
++#ifdef CBM_TAPE
++/* ---- tape.c: the datasette (the core's own, src/tape.c) ---- */
++
++bool tape_sense(void);                  /* a key down on the datasette (PLAY) */
++void tape_motor(bool on, uint64_t now); /* the 6510's bit 5 */
++uint64_t tape_next(void);               /* the next pulse's edge (UINT64_MAX: none) */
++void tape_run(uint64_t now);            /* the edges due by then, into CIA 1's FLAG */
++void cbm_tape_changed(void);            /* (cbm.c) PLAY or the tape changed: the port and the events */
++#endif
++
+ /* ---- cbm.c: the machine ---- */
+ 
+ typedef struct {
+diff --git a/third_party/cbm/cia.c b/third_party/cbm/cia.c
+index 946e2f0..3e29637 100644
+--- a/third_party/cbm/cia.c
++++ b/third_party/cbm/cia.c
+@@ -545,6 +545,15 @@ void cia_write(cia_t *c, uint8_t reg, uint8_t v)
+     schedule(c);
+ }
+ 
++#ifdef CBM_TAPE
++void cia_flag_in(cia_t *c, uint64_t at)
++{
++    cia_update(c);
++    flag(c, ICR_FLAG, at);
++    cia_update(c);                      /* the line, if it is due already */
++}
++#endif
++
+ void cia_sdr_in(cia_t *c, uint8_t byte)
+ {
+     cia_update(c);
 diff --git a/third_party/cbm/drive.c b/third_party/cbm/drive.c
 index c6ee956..8908ef2 100644
 --- a/third_party/cbm/drive.c
@@ -503,7 +629,7 @@ index 37f67d9..6c4da77 100644
  bool gcr_dirty(const gcr_disk_t *d);
  bool gcr_flush(gcr_disk_t *d, uint32_t *sectors_written);
 diff --git a/third_party/cbm/host/host_main.c b/third_party/cbm/host/host_main.c
-index 2ffbf47..d63c114 100644
+index 2ffbf47..7e259fc 100644
 --- a/third_party/cbm/host/host_main.c
 +++ b/third_party/cbm/host/host_main.c
 @@ -51,7 +51,12 @@
@@ -529,7 +655,25 @@ index 2ffbf47..d63c114 100644
      fprintf(f, "P6\n%d %d\n255\n", w * sx, h * 2);
      uint16_t line[CBM_VDC_WIDTH];
      uint8_t rgb[CBM_VDC_WIDTH * 2 * 3];
-@@ -328,7 +333,7 @@ int main(int argc, char **argv)
+@@ -234,6 +239,17 @@ static void run_script(uint32_t frame)
+             cbm_joystick(s_joy_port, strtoul(l->arg, NULL, 0));
+         } else if (strcmp(l->cmd, "shot") == 0) {
+             write_ppm(l->arg);
++#ifdef CBM_TAPE
++        } else if (strcmp(l->cmd, "tape") == 0) {
++            /* tape play | stop | rewind | <file> */
++            if (strcmp(l->arg, "play") == 0 || strcmp(l->arg, "stop") == 0) {
++                cbm_tape_play(l->arg[0] == 'p');
++            } else if (strcmp(l->arg, "rewind") == 0) {
++                cbm_tape_rewind();
++            } else if (!cbm_tape_insert(l->arg)) {
++                fprintf(stderr, "can't use %s\n", l->arg);
++            }
++#endif
+         } else if (strcmp(l->cmd, "insert") == 0) {
+             int d = 0, at = 0;
+             sscanf(l->arg, "%d %n", &d, &at);
+@@ -328,7 +344,7 @@ int main(int argc, char **argv)
          .chargen = read_file(dir, c128 ? "c128chargen.rom" : "c64chargen.rom", NULL),
          .c64_rom = c128 ? read_file(dir, "c128c64.rom", NULL) : NULL,
          .drive_rom = read_file(dir, c128 ? "1571.rom" : "1541.rom", NULL),
@@ -538,7 +682,19 @@ index 2ffbf47..d63c114 100644
          .vdc_frame = s_vdc,
      };
      if (cfg.basic == NULL || cfg.kernal == NULL || cfg.chargen == NULL) {
-@@ -389,6 +394,9 @@ int main(int argc, char **argv)
+@@ -361,6 +377,11 @@ int main(int argc, char **argv)
+     if (getenv("CBM_CART") && !cbm_cart_insert(getenv("CBM_CART"))) {
+         fprintf(stderr, "can't use %s\n", getenv("CBM_CART"));
+     }
++#ifdef CBM_TAPE
++    if (getenv("CBM_TAPE") && !cbm_tape_insert(getenv("CBM_TAPE"))) {
++        fprintf(stderr, "can't use %s\n", getenv("CBM_TAPE"));
++    }
++#endif
+     if (getenv("CBM_SCRIPT")) {
+         load_script(getenv("CBM_SCRIPT"));
+     }
+@@ -389,6 +410,9 @@ int main(int argc, char **argv)
          if (f == 150 && getenv("CBM_PRG") && !cbm_program_load(getenv("CBM_PRG"), true)) {
              fprintf(stderr, "can't load %s\n", getenv("CBM_PRG"));
          }
@@ -549,7 +705,7 @@ index 2ffbf47..d63c114 100644
          if (wav) {
              int16_t buf[1024 * 2];
 diff --git a/third_party/cbm/include/cbm.h b/third_party/cbm/include/cbm.h
-index 59be045..d816190 100644
+index 59be045..5849efc 100644
 --- a/third_party/cbm/include/cbm.h
 +++ b/third_party/cbm/include/cbm.h
 @@ -36,6 +36,31 @@ typedef enum {
@@ -584,7 +740,7 @@ index 59be045..d816190 100644
  #define CBM_VDC_WIDTH           800
  #define CBM_VDC_HEIGHT          200
  #define CBM_SCREEN_HZ           50
-@@ -174,6 +199,12 @@ void cbm_disk_status(cbm_disk_status_t *status);
+@@ -174,10 +199,42 @@ void cbm_disk_status(cbm_disk_status_t *status);
   * resets. Not while cbm_run_frame() runs.
   */
  bool cbm_cart_insert(const char *path);
@@ -597,6 +753,36 @@ index 59be045..d816190 100644
  void cbm_cart_eject(void);
  const char *cbm_cart_path(void);
  const char *cbm_cart_info(void);            /* "Ocean, 128 KB" */
+ 
++#ifdef CBM_TAPE
++/* ---- The datasette (.TAP: versions 0 and 1, PAL) ----
++ *
++ * The tape is played into CIA 1's FLAG at the pulses' cycles while the
++ * C64 runs the motor and PLAY is down: the KERNAL's LOAD and the turbo
++ * loaders read it as they would a real one. Read-only. Not while
++ * cbm_run_frame() runs.
++ */
++bool cbm_tape_insert(const char *path);
++/* The same from a .TAP already in memory, read where it is (it must stay
++ * there while inserted): a console's file mapped from flash
++ */
++bool cbm_tape_insert_image(const uint8_t *file, uint32_t size, const char *path);
++void cbm_tape_eject(void);
++void cbm_tape_play(bool down);      /* PLAY down (true) or STOP */
++void cbm_tape_rewind(void);
++
++typedef struct {
++    bool present, play, motor;
++    bool moving;                    /* PLAY and the motor: the pulses come */
++    uint32_t pos, size;             /* bytes of pulses read, of all */
++} cbm_tape_status_t;
++
++void cbm_tape_status(cbm_tape_status_t *status);
++#endif
++
+ /* ---- Programs (.PRG, .T64): into memory as LOAD would put them, then
+  * RUN (typed) for BASIC programs. Not while cbm_run_frame() runs.
+  */
 diff --git a/third_party/cbm/vic.c b/third_party/cbm/vic.c
 index b9c7426..573a019 100644
 --- a/third_party/cbm/vic.c

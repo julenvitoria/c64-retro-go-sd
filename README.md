@@ -23,7 +23,7 @@ You need retro-go SD firmware v2.0.0-rc1 or later.
 /bios/c64/kernal.rom
 /bios/c64/chargen.rom
 /bios/c64/1541.rom             <- the drive's, for disks
-/roms/c64/game.d64             <- games: .d64 .g64 .d71 .prg .t64 .crt
+/roms/c64/game.d64             <- games: .d64 .g64 .d71 .prg .t64 .crt .tap
 ```
 
 In the launcher it is the **Commodore 64** tab.
@@ -55,6 +55,13 @@ Free games to start with: [wagiminator/C64-Games](https://github.com/wagiminator
 - **Cartridges** (`.crt`: normal, Ocean, Fun Play, Super Games, System 3,
   Dinamic, Magic Desk, Simons' BASIC, EasyFlash read-only) start by
   themselves; they are read from the flash, so large ones fit too.
+- **Tapes** (`.tap`) play into the C64 as the datasette does, pulse by
+  pulse, so turbo loaders work too: the core types `LOAD` with PLAY
+  pressed, and `RUN` when it is loaded. A tape takes as long as it did:
+  minutes. The pause menu has PLAY/STOP, rewind (for games that load more
+  from the tape later) and **Fast tape**, which runs the C64 as fast as
+  the console can while the tape moves, without sound, and presses C= at
+  FOUND.
 
 ## Controls
 
@@ -74,7 +81,7 @@ Free games to start with: [wagiminator/C64-Games](https://github.com/wagiminator
 - **Sound:** the SID at 31200 Hz.
 - **Speed:** a PAL C64, 50 frames a second.
 - **Not yet:** an on-screen keyboard (games that need more keys than the
-  buttons have), tapes (`.tap`), changing disks during a game, save
+  buttons have), changing disks during a game, saving to tape, save
   states, the C128.
 
 ## Building
@@ -90,7 +97,8 @@ make -C port    # port/c64.bin, with Arm's toolchain (GCC_PATH=...)
   plus [`patches/cbm-console.patch`](patches/cbm-console.patch): each
   change behind a define that is off by default -- disks made a track at a
   time (252 KB less for a D64), the 320 x 240 frame drawn straight into
-  the LCD, cartridges read in place.
+  the LCD, cartridges read in place, the datasette's hooks.
+- [`src/tape.c`](src/tape.c): the datasette, written for this core.
 - [`port/`](port): the console side -- screen, sound, buttons, the heap,
   autostart.
 - [`tests/regress.py`](tests/regress.py): what `make test` runs.

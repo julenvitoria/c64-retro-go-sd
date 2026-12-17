@@ -18,6 +18,9 @@ time, cartridges read in place. Both run the same scripts and must agree:
 - cartridges: two made here (no game is kept in the repository): an 8 KB
   one and a 16 KB one, each changing the border colours as fast as it can
   (the 16 KB one from code in ROMH); the same screens.
+- tape (the console's build only: esp32cbm has none): a .TAP made here in
+  the KERNAL's own format, with a BASIC program that pokes 123 into 49152;
+  LOAD typed, PLAY pressed, RUN once loaded: 49152 must read 123.
 
 Run scratch goes in build/run/regress and is deleted unless --keep.
 """
@@ -60,6 +63,58 @@ DISK = [
 DISK_SHOTS = [1000, 1800, 3200]
 
 CART_SHOTS = [100, 201, 302]
+
+# TAP pulse lengths (cycles / 8) of the KERNAL's format: short, medium, long
+S, M, L = 0x30, 0x42, 0x56
+
+
+def tap_byte(b):
+    """a byte as the KERNAL writes it: the new-data marker (long, medium),
+    eight bits from the lowest (0: short, medium; 1: medium, short), the
+    check bit (1 when the byte has an even number of ones)"""
+    out = [L, M]
+    for i in range(8):
+        out += [M, S] if (b >> i) & 1 else [S, M]
+    out += [M, S] if bin(b).count("1") % 2 == 0 else [S, M]
+    return out
+
+
+def tap_block(data, lead):
+    """a block and its repeat: lead-in of short pulses, the countdown
+    ($89-$81, the repeat's $09-$01), the bytes, their XOR, the end-of-data
+    marker (long, short); 79 short pulses before the repeat, 78 after"""
+    check = 0
+    for b in data:
+        check ^= b
+    out = []
+    for first in (True, False):
+        out += [S] * (lead if first else 0x4F)
+        for c in range(9, 0, -1):
+            out += tap_byte(c | (0x80 if first else 0))
+        for b in list(data) + [check]:
+            out += tap_byte(b)
+        out += [L, S]
+    return out + [S] * 0x4E
+
+
+def tap(prg, name):
+    """a .TAP (version 1) holding a .PRG as SAVE would write it"""
+    start = prg[0] | prg[1] << 8
+    body = prg[2:]
+    end = start + len(body)
+    header = bytes([1, start & 255, start >> 8, end & 255, end >> 8]) + name.upper().encode().ljust(16, b" ")
+    header = header.ljust(192, b" ")
+    pulses = tap_block(header, 0x6A00) + tap_block(body, 0x1A00)
+    data = bytes(pulses)
+    return b"C64-TAPE-RAW" + bytes([1, 0, 0, 0]) + len(data).to_bytes(4, "little") + data
+
+
+def basic_prg():
+    """10 POKE 49152,123"""
+    body = bytes([0x97]) + b" 49152,123"
+    nxt = 0x0801 + 4 + len(body) + 1
+    line = bytes([nxt & 255, nxt >> 8, 10, 0]) + body + b"\0"
+    return bytes([0x01, 0x08]) + line + b"\0\0"
 
 
 def ppm(path):
@@ -178,6 +233,19 @@ def main():
         full = run(FULL, [], CART_SHOTS, max(CART_SHOTS) + 1, name + "-full", {"CBM_CART": path})
         crop = run(CROP, [], CART_SHOTS, max(CART_SHOTS) + 1, name + "-crop", {"CBM_CART": path})
         ok &= compare(name, full, crop)
+
+    path = os.path.join(WORK, "test.tap")
+    open(path, "wb").write(tap(basic_prg(), "regress"))
+    d = os.path.join(WORK, "tape")
+    os.makedirs(d)
+    with open(os.path.join(d, "script.txt"), "w") as o:
+        o.write("150 type load\\n\n150 tape play\n3300 type run\\n\n3400 peek c000\n")
+    env = dict(os.environ, CBM_QUIET="1", CBM_ROMS=ROMS, CBM_SCRIPT=os.path.join(d, "script.txt"),
+               CBM_TAPE=path)
+    out = subprocess.run([CROP, "c64", "3401"], env=env, check=True, capture_output=True, text=True).stdout
+    good = "$C000 = $7B" in out
+    print(f"tape: {'OK, loaded and run' if good else 'FAILED: ' + out.strip()[-80:]}")
+    ok &= good
 
     print("ALL OK" if ok else "FAILED")
     sys.exit(0 if ok else 1)

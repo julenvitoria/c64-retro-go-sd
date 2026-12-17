@@ -144,6 +144,10 @@ uint8_t cbm_peek(uint16_t address)
     return 0xFF;
 }
 
+#ifdef CBM_TAPE
+static void update_events(void);
+#endif
+
 /* The port's read values live in RAM $00/$01 (the CPU reads page 0 from
  * RAM directly)
  */
@@ -156,6 +160,14 @@ static void port_changed(void)
      */
     cbm.port_float = (cbm.port_float & ~cbm.port_ddr) | (cbm.port_data & cbm.port_ddr & 0xC8);
     uint8_t in = 0x17 | cbm.port_float;
+#ifdef CBM_TAPE
+    /* the datasette: bit 4 low while a key is down on it; bit 5 low (as an
+     * output, or not driven) runs its motor, as VICE has it */
+    if (tape_sense()) {
+        in &= ~0x10;
+    }
+    tape_motor(!(cbm.port_ddr & cbm.port_data & 0x20), cbm.clock);
+#endif
     if (cbm.cfg.model == CBM_MODEL_C128) {
         in = (in & ~0x40) | (input_caps_lock() ? 0 : 0x40);
     }
@@ -184,13 +196,28 @@ static void port_changed(void)
     mem_update();                       /* (C128: may move page 0) */
     cbm.zero_page[0] = cbm.port_ddr;
     cbm.zero_page[1] = v;
+#ifdef CBM_TAPE
+    update_events();                    /* the motor may have started */
+#endif
 }
+
+#ifdef CBM_TAPE
+void cbm_tape_changed(void)
+{
+    port_changed();
+}
+#endif
 
 /* ---- I/O ---- */
 
 static void update_events(void)
 {
     s_next_event = cbm.cia1.next_event < cbm.cia2.next_event ? cbm.cia1.next_event : cbm.cia2.next_event;
+#ifdef CBM_TAPE
+    if (tape_next() < s_next_event) {
+        s_next_event = tape_next();
+    }
+#endif
     m6502_lower_until(&cbm.cpu, cbm_cpu_time(s_next_event));   /* the CPU stops there (from an I/O access) */
 }
 
@@ -603,6 +630,9 @@ void CBM_HOT cbm_run_frame(void)
         uint64_t end = cbm.line_start + CBM_LINE_CYCLES;
         while (cbm.clock < end) {
             if (cbm.clock >= s_next_event) {
+#ifdef CBM_TAPE
+                tape_run(cbm.clock);
+#endif
                 cia_update(&cbm.cia1);
                 cia_update(&cbm.cia2);
                 update_events();
@@ -624,6 +654,9 @@ void CBM_HOT cbm_run_frame(void)
                 /* an interrupt by the instruction's last cycle but one
                  * comes after it, not after the next one
                  */
+#ifdef CBM_TAPE
+                tape_run(poll);
+#endif
                 cia_update_to(&cbm.cia1, poll);
                 cia_update_to(&cbm.cia2, poll);
                 update_events();
