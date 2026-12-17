@@ -67,6 +67,9 @@ static uint8_t s_pix[WIN_W] __attribute__((aligned(4)));
 static uint32_t *s_hash;                /* of each line as last written (PSRAM) */
 static uint8_t s_fg[WIN_W];             /* graphics foreground (for priority, collisions) */
 static uint16_t *s_out;                 /* the frame's row, NULL outside the window */
+#ifdef CBM_FRAME_CROP
+static uint16_t s_off_frame[1];         /* s_out for a window row the frame leaves out */
+#endif
 static int s_x;                         /* drawn up to window x */
 static uint64_t s_stall;                /* cycles of this line the CPU can't read (bit k = cycle k+1) */
 
@@ -513,10 +516,15 @@ static void commit_line(void)
     if (s_out == NULL) {
         return;
     }
+#ifdef CBM_FRAME_CROP
+    if (s_out == s_off_frame) {
+        return;
+    }
+#endif
     int y = s_line - WIN_Y0;
     uint32_t h = 2166136261u;
-    const uint32_t *w = (const uint32_t *)s_pix;
-    for (int i = 0; i < WIN_W / 4; i++) {
+    const uint32_t *w = (const uint32_t *)(s_pix + CBM_FRAME_X0);
+    for (int i = 0; i < CBM_FRAME_W / 4; i++) {
         h = (h ^ w[i]) * 16777619u;
     }
     if (h == s_hash[y]) {
@@ -524,9 +532,9 @@ static void commit_line(void)
     }
     s_hash[y] = h;
     /* Advance both pointers; avoid recomputing the output index per pair. */
-    const uint8_t *p = s_pix;
+    const uint8_t *p = s_pix + CBM_FRAME_X0;
     uint32_t *o = (uint32_t *)s_out;
-    const uint8_t *end = s_pix + WIN_W;
+    const uint8_t *end = p + CBM_FRAME_W;
     while (p < end) {
         o[0] = s_rgb[p[0]] | ((uint32_t)s_rgb[p[1]] << 16);
         o[1] = s_rgb[p[2]] | ((uint32_t)s_rgb[p[3]] << 16);
@@ -710,7 +718,13 @@ void vic_line_start(int line)
     }
 #endif
     int y = line - WIN_Y0;
+#ifdef CBM_FRAME_CROP
+    int fy = y - CBM_FRAME_Y0;
+    s_out = y < 0 || y >= CBM_SCREEN_HEIGHT ? NULL
+        : fy >= 0 && fy < CBM_FRAME_H ? cbm.cfg.frame + fy * CBM_FRAME_W : s_off_frame;
+#else
     s_out = y >= 0 && y < CBM_SCREEN_HEIGHT ? cbm.cfg.frame + y * CBM_SCREEN_WIDTH : NULL;
+#endif
     s_x = 0;
 }
 

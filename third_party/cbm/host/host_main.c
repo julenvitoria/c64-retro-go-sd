@@ -51,7 +51,7 @@
 #include "z80.h"
 #include "emudbg.h"
 
-static uint16_t s_frame[CBM_SCREEN_WIDTH * CBM_SCREEN_HEIGHT];
+static uint16_t s_frame[CBM_FRAME_W * CBM_FRAME_H];
 static uint16_t s_vdc[CBM_VDC_WIDTH * CBM_VDC_HEIGHT];
 
 static uint8_t *s_cfg_ram;
@@ -64,7 +64,7 @@ static void write_ppm(const char *path)
     }
     int w, h;
     cbm_screen_mode(&w, &h);
-    int sx = w == CBM_SCREEN_WIDTH ? 2 : 1;
+    int sx = w == CBM_FRAME_W ? 2 : 1;
     fprintf(f, "P6\n%d %d\n255\n", w * sx, h * 2);
     uint16_t line[CBM_VDC_WIDTH];
     uint8_t rgb[CBM_VDC_WIDTH * 2 * 3];

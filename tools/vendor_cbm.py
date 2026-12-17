@@ -32,6 +32,11 @@ patches/cbm-console.patch:
   (and a G64's written to its file); a D64 is read straight into its image,
   a G64 only for its table. Saves, loads and the directory checked to give
   the same screens and the same written D64 as without it.
+- CBM_FRAME_CROP: a 320 x 240 frame (CBM_FRAME_W/H from x CBM_FRAME_X0,
+  y CBM_FRAME_Y0 of the 400 x 300 picture) instead of the whole picture:
+  the rows and columns left out are still drawn (sprite collisions) but
+  never converted. `make CROP=1` builds the PC runner that way; its
+  screenshots match that part of the whole picture's.
 """
 import argparse
 import os

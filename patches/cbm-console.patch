@@ -1,3 +1,29 @@
+diff --git a/third_party/cbm/cbm.c b/third_party/cbm/cbm.c
+index f9732e5..d246c8f 100644
+--- a/third_party/cbm/cbm.c
++++ b/third_party/cbm/cbm.c
+@@ -725,8 +725,8 @@ cbm_model_t cbm_model(void)
+ void cbm_screen_mode(int *width, int *height)
+ {
+     bool vdc = showing_vdc();
+-    *width = vdc ? CBM_VDC_WIDTH : CBM_SCREEN_WIDTH;
+-    *height = vdc ? CBM_VDC_HEIGHT : CBM_SCREEN_HEIGHT;
++    *width = vdc ? CBM_VDC_WIDTH : CBM_FRAME_W;
++    *height = vdc ? CBM_VDC_HEIGHT : CBM_FRAME_H;
+ }
+ 
+ void cbm_render_line_rgb565(int y, uint16_t *dst)
+@@ -735,8 +735,8 @@ void cbm_render_line_rgb565(int y, uint16_t *dst)
+         if (y >= 0 && y < CBM_VDC_HEIGHT) {
+             memcpy(dst, cbm.cfg.vdc_frame + y * CBM_VDC_WIDTH, CBM_VDC_WIDTH * sizeof(uint16_t));
+         }
+-    } else if (y >= 0 && y < CBM_SCREEN_HEIGHT) {
+-        memcpy(dst, cbm.cfg.frame + y * CBM_SCREEN_WIDTH, CBM_SCREEN_WIDTH * sizeof(uint16_t));
++    } else if (y >= 0 && y < CBM_FRAME_H) {
++        memcpy(dst, cbm.cfg.frame + y * CBM_FRAME_W, CBM_FRAME_W * sizeof(uint16_t));
+     }
+ }
+ 
 diff --git a/third_party/cbm/drive.c b/third_party/cbm/drive.c
 index c6ee956..8908ef2 100644
 --- a/third_party/cbm/drive.c
@@ -304,3 +330,112 @@ index 37f67d9..6c4da77 100644
  void gcr_free(gcr_disk_t *d);
  bool gcr_dirty(const gcr_disk_t *d);
  bool gcr_flush(gcr_disk_t *d, uint32_t *sectors_written);
+diff --git a/third_party/cbm/host/host_main.c b/third_party/cbm/host/host_main.c
+index 2ffbf47..4793b30 100644
+--- a/third_party/cbm/host/host_main.c
++++ b/third_party/cbm/host/host_main.c
+@@ -51,7 +51,7 @@
+ #include "z80.h"
+ #include "emudbg.h"
+ 
+-static uint16_t s_frame[CBM_SCREEN_WIDTH * CBM_SCREEN_HEIGHT];
++static uint16_t s_frame[CBM_FRAME_W * CBM_FRAME_H];
+ static uint16_t s_vdc[CBM_VDC_WIDTH * CBM_VDC_HEIGHT];
+ 
+ static uint8_t *s_cfg_ram;
+@@ -64,7 +64,7 @@ static void write_ppm(const char *path)
+     }
+     int w, h;
+     cbm_screen_mode(&w, &h);
+-    int sx = w == CBM_SCREEN_WIDTH ? 2 : 1;
++    int sx = w == CBM_FRAME_W ? 2 : 1;
+     fprintf(f, "P6\n%d %d\n255\n", w * sx, h * 2);
+     uint16_t line[CBM_VDC_WIDTH];
+     uint8_t rgb[CBM_VDC_WIDTH * 2 * 3];
+diff --git a/third_party/cbm/include/cbm.h b/third_party/cbm/include/cbm.h
+index 59be045..34ce353 100644
+--- a/third_party/cbm/include/cbm.h
++++ b/third_party/cbm/include/cbm.h
+@@ -36,6 +36,24 @@ typedef enum {
+  */
+ #define CBM_SCREEN_WIDTH        400
+ #define CBM_SCREEN_HEIGHT       300
++#ifdef CBM_FRAME_CROP
++/* A smaller screen's frame: CBM_FRAME_W x CBM_FRAME_H of that picture, from
++ * its x CBM_FRAME_X0, y CBM_FRAME_Y0 (by default 320 x 240: the 320 x 200
++ * and 20 lines of border above and below). The rest is still drawn, for
++ * sprite collisions, but not converted or written.
++ */
++#ifndef CBM_FRAME_W
++#define CBM_FRAME_W             320
++#define CBM_FRAME_H             240
++#define CBM_FRAME_X0            40
++#define CBM_FRAME_Y0            23
++#endif
++#else
++#define CBM_FRAME_W             CBM_SCREEN_WIDTH
++#define CBM_FRAME_H             CBM_SCREEN_HEIGHT
++#define CBM_FRAME_X0            0
++#define CBM_FRAME_Y0            0
++#endif
+ #define CBM_VDC_WIDTH           800
+ #define CBM_VDC_HEIGHT          200
+ #define CBM_SCREEN_HZ           50
+diff --git a/third_party/cbm/vic.c b/third_party/cbm/vic.c
+index b9c7426..ca5aaf6 100644
+--- a/third_party/cbm/vic.c
++++ b/third_party/cbm/vic.c
+@@ -67,6 +67,9 @@ static uint8_t s_pix[WIN_W] __attribute__((aligned(4)));
+ static uint32_t *s_hash;                /* of each line as last written (PSRAM) */
+ static uint8_t s_fg[WIN_W];             /* graphics foreground (for priority, collisions) */
+ static uint16_t *s_out;                 /* the frame's row, NULL outside the window */
++#ifdef CBM_FRAME_CROP
++static uint16_t s_off_frame[1];         /* s_out for a window row the frame leaves out */
++#endif
+ static int s_x;                         /* drawn up to window x */
+ static uint64_t s_stall;                /* cycles of this line the CPU can't read (bit k = cycle k+1) */
+ 
+@@ -513,10 +516,15 @@ static void commit_line(void)
+     if (s_out == NULL) {
+         return;
+     }
++#ifdef CBM_FRAME_CROP
++    if (s_out == s_off_frame) {
++        return;
++    }
++#endif
+     int y = s_line - WIN_Y0;
+     uint32_t h = 2166136261u;
+-    const uint32_t *w = (const uint32_t *)s_pix;
+-    for (int i = 0; i < WIN_W / 4; i++) {
++    const uint32_t *w = (const uint32_t *)(s_pix + CBM_FRAME_X0);
++    for (int i = 0; i < CBM_FRAME_W / 4; i++) {
+         h = (h ^ w[i]) * 16777619u;
+     }
+     if (h == s_hash[y]) {
+@@ -524,9 +532,9 @@ static void commit_line(void)
+     }
+     s_hash[y] = h;
+     /* Advance both pointers; avoid recomputing the output index per pair. */
+-    const uint8_t *p = s_pix;
++    const uint8_t *p = s_pix + CBM_FRAME_X0;
+     uint32_t *o = (uint32_t *)s_out;
+-    const uint8_t *end = s_pix + WIN_W;
++    const uint8_t *end = p + CBM_FRAME_W;
+     while (p < end) {
+         o[0] = s_rgb[p[0]] | ((uint32_t)s_rgb[p[1]] << 16);
+         o[1] = s_rgb[p[2]] | ((uint32_t)s_rgb[p[3]] << 16);
+@@ -710,7 +718,13 @@ void vic_line_start(int line)
+     }
+ #endif
+     int y = line - WIN_Y0;
++#ifdef CBM_FRAME_CROP
++    int fy = y - CBM_FRAME_Y0;
++    s_out = y < 0 || y >= CBM_SCREEN_HEIGHT ? NULL
++        : fy >= 0 && fy < CBM_FRAME_H ? cbm.cfg.frame + fy * CBM_FRAME_W : s_off_frame;
++#else
+     s_out = y >= 0 && y < CBM_SCREEN_HEIGHT ? cbm.cfg.frame + y * CBM_SCREEN_WIDTH : NULL;
++#endif
+     s_x = 0;
+ }
+ 

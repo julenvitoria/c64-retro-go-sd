@@ -725,8 +725,8 @@ cbm_model_t cbm_model(void)
 void cbm_screen_mode(int *width, int *height)
 {
     bool vdc = showing_vdc();
-    *width = vdc ? CBM_VDC_WIDTH : CBM_SCREEN_WIDTH;
-    *height = vdc ? CBM_VDC_HEIGHT : CBM_SCREEN_HEIGHT;
+    *width = vdc ? CBM_VDC_WIDTH : CBM_FRAME_W;
+    *height = vdc ? CBM_VDC_HEIGHT : CBM_FRAME_H;
 }
 
 void cbm_render_line_rgb565(int y, uint16_t *dst)
@@ -735,8 +735,8 @@ void cbm_render_line_rgb565(int y, uint16_t *dst)
         if (y >= 0 && y < CBM_VDC_HEIGHT) {
             memcpy(dst, cbm.cfg.vdc_frame + y * CBM_VDC_WIDTH, CBM_VDC_WIDTH * sizeof(uint16_t));
         }
-    } else if (y >= 0 && y < CBM_SCREEN_HEIGHT) {
-        memcpy(dst, cbm.cfg.frame + y * CBM_SCREEN_WIDTH, CBM_SCREEN_WIDTH * sizeof(uint16_t));
+    } else if (y >= 0 && y < CBM_FRAME_H) {
+        memcpy(dst, cbm.cfg.frame + y * CBM_FRAME_W, CBM_FRAME_W * sizeof(uint16_t));
     }
 }
 

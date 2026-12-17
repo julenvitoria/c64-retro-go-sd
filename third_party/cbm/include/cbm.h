@@ -36,6 +36,24 @@ typedef enum {
  */
 #define CBM_SCREEN_WIDTH        400
 #define CBM_SCREEN_HEIGHT       300
+#ifdef CBM_FRAME_CROP
+/* A smaller screen's frame: CBM_FRAME_W x CBM_FRAME_H of that picture, from
+ * its x CBM_FRAME_X0, y CBM_FRAME_Y0 (by default 320 x 240: the 320 x 200
+ * and 20 lines of border above and below). The rest is still drawn, for
+ * sprite collisions, but not converted or written.
+ */
+#ifndef CBM_FRAME_W
+#define CBM_FRAME_W             320
+#define CBM_FRAME_H             240
+#define CBM_FRAME_X0            40
+#define CBM_FRAME_Y0            23
+#endif
+#else
+#define CBM_FRAME_W             CBM_SCREEN_WIDTH
+#define CBM_FRAME_H             CBM_SCREEN_HEIGHT
+#define CBM_FRAME_X0            0
+#define CBM_FRAME_Y0            0
+#endif
 #define CBM_VDC_WIDTH           800
 #define CBM_VDC_HEIGHT          200
 #define CBM_SCREEN_HZ           50
