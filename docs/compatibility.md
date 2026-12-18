@@ -1,4 +1,4 @@
-# What runs: the games of the owner's card (2026-12-18, core 991b4c3)
+# What runs: the games of the owner's card (2026-12-18, core 991b4c3; six disks more with the same code, 18-12 21:15)
 
 Two passes over the 81 files of the card's `/roms/c64`:
 
@@ -8,12 +8,13 @@ Two passes over the 81 files of the card's `/roms/c64`:
   420 s), SPACE and fire pressed after the start, a picture every 10 s.
 - **Console** (Zelda Game & Watch, the core from the card): the same start,
   then 20 s of SPACE and fire, frames a second, sound gaps and heap refusals
-  counted. 21 games in the time there was: the disks first.
+  counted. 27 games in the time there was: the disks first.
 
 On the console every game measured ran at 50.0-50.3 frames a second with
 no sound gap and no heap refusal, except where Fast disk ran a load in the
 window (the frames shown drop while the extra frames run, silent by
-design): Honeybee, Maniac Mansion, Quod Init Exit, Summer Games.
+design): Honeybee, Maniac Mansion, Quod Init Exit, Summer Games, Trolley
+Follies, Turrican II.
 
 | Game | PC | Console |
 |---|---|---|
@@ -26,7 +27,8 @@ design): Honeybee, Maniac Mansion, Quod Init Exit, Summer Games.
 | winter-games.d64 | asks "PAL/NTSC fastload (Y/N)" | answer N (Y: black screen) |
 | zak-mckracken-boot.d64 | asks for side 1 (D8) | not measured; joystick in port 1 |
 | last-ninja-b, maniac-mansion-b, turrican2-b, edge-of-disgrace-1a/1b, zak-mckracken-1/2 | second sides | through the keyboard's D8 |
-| thevicesquad, tombstones, trolleyfollies, turrican2-a, uwolquestformoney, zilspleef (.d64) | title or play | not measured |
+| thevicesquad.d64, tombstones.d64, uwolquestformoney.d64, zilspleef.d64 | title or play | 50 f/s |
+| trolleyfollies.d64, turrican2-a.d64 | title or play | 50 f/s, loads in Fast disk |
 | the 13 .crt but Robocop 2 | title or play | not measured (Prince of Persia, Vexor, Zyron, Gulp earlier: 50 f/s) |
 | the 24 .prg | title, menu or play | not measured (Hektic 2 earlier: 50 f/s) |
 | great-escape, lsstrilogy, tai-pan-a, v, zyron-cinta (.tap) | load and title | not measured (Zyron earlier: 50 f/s) |
