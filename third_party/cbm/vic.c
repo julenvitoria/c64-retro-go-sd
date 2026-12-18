@@ -380,68 +380,78 @@ static void draw_sprites(int x0, int x1)
     }
 }
 
-/* Sprite-sprite collisions need the sprites' own bits per pixel */
+/* Sprite-sprite collisions need the sprites' own bits per pixel. Each
+ * sprite's pixels are a mask (bit k: its k-th pixel from its x, 24 or 48),
+ * cut to the span; two sprites collide if their masks, shifted by the
+ * distance between them, meet. It was a pixel at a time for every sprite:
+ * Edge of Disgrace's portraits under 6-8 sprites cost 66,000 turns of that
+ * loop a frame (118,000 at their peak), the most of what made that part
+ * slow. The same bits come out (20 million random and edge spans against
+ * the old loop, build/run/coll/t.c).
+ */
+static uint64_t sprite_mask(uint32_t data, bool expand, bool multi)
+{
+    uint32_t m = 0;
+    if (multi) {
+        for (int p = 0; p < 12; p++)
+            if ((data >> (22 - 2 * p)) & 3) m |= 3u << (2 * p);
+    } else {
+        for (int k = 0; k < 24; k++)
+            if ((data >> (23 - k)) & 1) m |= 1u << k;
+    }
+    if (!expand) return m;
+    uint64_t e = 0;
+    for (int k = 0; k < 24; k++)
+        if ((m >> k) & 1) e |= 3ull << (2 * k);
+    return e;
+}
+
 static void sprite_collisions(int x0, int x1)
 {
     if (!s_sline || !(s_sline & (s_sline - 1))) {
         return;
     }
-    struct {
-        int x;
-        uint32_t data;
-        uint8_t bit, expand, multi;
-    } active[8];
-    int count = 0, left = x1, right = x0;
+    /* every sprite here has collided already: nothing can change */
+    if ((r[0x1E] & s_sline) == s_sline) {
+        return;
+    }
+    int xs[8];
+    uint64_t ms[8];
+    uint8_t bits[8];
+    int count = 0;
     for (int i = 0; i < 8; i++) {
         if (!(s_sline & (1u << i))) {
             continue;
         }
         int x = sprite_x(i) - WIN_X0;
         bool expand = (r[0x1D] >> i) & 1;
-        int a = x > x0 ? x : x0;
-        int b = x + (expand ? 48 : 24);
-        if (b > x1) {
-            b = x1;
-        }
-        if (a >= b) {
+        int lo = x0 - x, hi = x1 - x, w = expand ? 48 : 24;
+        if (lo < 0) lo = 0;
+        if (hi > w) hi = w;
+        if (lo >= hi) {
             continue;
         }
-        active[count].x = x;
-        active[count].data = s_sdata[i];
-        active[count].bit = 1u << i;
-        active[count].expand = expand;
-        active[count].multi = (r[0x1C] >> i) & 1;
+        uint64_t m = sprite_mask(s_sdata[i], expand, (r[0x1C] >> i) & 1);
+        m &= ((1ull << hi) - 1) & ~((1ull << lo) - 1);
+        xs[count] = x;
+        ms[count] = m;
+        bits[count] = 1u << i;
         count++;
-        if (a < left) {
-            left = a;
-        }
-        if (b > right) {
-            right = b;
-        }
     }
     if (count < 2) {
         return;
     }
-    /* Decode each visible sprite once; only their union can collide. */
     uint8_t ss = 0;
-    for (int x = left; x < right; x++) {
-        uint8_t m = 0;
-        for (int i = 0; i < count; i++) {
-            int dx = x - active[i].x;
-            bool expand = active[i].expand;
-            if (dx < 0 || dx >= (expand ? 48 : 24)) {
+    for (int i = 0; i < count; i++) {
+        for (int j = i + 1; j < count; j++) {
+            int d = xs[j] - xs[i];
+            if (d >= 64 || d <= -64) {
                 continue;
             }
-            int bitpos = dx >> expand;
-            uint32_t data = active[i].data;
-            bool on = active[i].multi ? ((data >> (22 - (bitpos & ~1))) & 3) != 0
-                                     : ((data >> (23 - bitpos)) & 1);
-            if (on) {
-                m |= active[i].bit;
+            uint64_t o = d >= 0 ? (ms[i] & (ms[j] << d)) : ((ms[i] << -d) & ms[j]);
+            if (o) {
+                ss |= bits[i] | bits[j];
             }
-        }
-        if (m & (m - 1)) {
-            ss |= m;
         }
     }
     if (ss) {
