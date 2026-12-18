@@ -59,6 +59,9 @@ patches/cbm-console.patch:
   (128 KB; the console drains it every frame: 2048, 32 KB), and cbm_init()
   failing when the sound is on and the queue could not be had -- it ran
   on, every write to the SID dropped, silent.
+- M6502_SOFT_INLINE: the 6502 core's helpers plain `static inline`, not
+  always_inline: GCC makes it 45 KB on the console instead of 177 (it
+  fits the ITCM; the PC runner's screens are the same).
 - CBM_EJECT_BEFORE_LOAD: cbm_disk_insert() takes the disk there out
   (written back) before it reads the new one, which upstream does after:
   a console's heap does not hold two images at once (a D71 is 349,696 B).

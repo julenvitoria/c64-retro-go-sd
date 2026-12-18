@@ -34,6 +34,23 @@ CORE_C_INCLUDES = -I$(CBM)/include -I$(CBM) -I$(EMU)/m6502/include -I$(EMU)/z80/
 
 # COVERFLOW and the cheat fields must match the release firmware's layout of
 # retro_emulator_file_t (ACTIVE_FILE). The heap is ours (c64_heap.c).
+# ITCM=1|2|3: what goes into the 64 KB ITCM the firmware leaves a core
+# (c64_itcmN.ld), an A/B for the console: 1 the chips (VIC, CIAs, SID, the
+# drive, the bus) and the resampler; 2 the 6502 core soft-inlined
+# (M6502_SOFT_INLINE: 45 KB, not 177) and the VIC's drawing; 3 a smaller
+# soft 6502 (-finline-limit=20) and the chips. 0: all in RAM_EMU (the SDK's
+# script). A soft 6502 leaves 130-200 KB more RAM_EMU to the heap.
+ITCM ?= 0
+ifneq ($(ITCM),0)
+CORE_LDSCRIPT := c64_itcm$(ITCM).ld
+endif
+ifneq ($(filter 2 3,$(ITCM)),)
+EXTRA_DEFS += -DM6502_SOFT_INLINE
+endif
+ifeq ($(ITCM),3)
+M6502_INLINE_LIMIT ?= 20
+endif
+
 CORE_C_DEFS := \
 -DCOVERFLOW=1 \
 -DCHEAT_CODES=1 \
@@ -55,6 +72,18 @@ GNW_CORE_SDK := sdk
 BUILD_DIR := build
 
 include $(GNW_CORE_SDK)/Makefile
+
+# the objects made again when the flags change (the SDK's rules do not see
+# them: a define added to CORE_C_DEFS left the objects that did not change
+# as they were)
+FLAGS_STAMP := $(BUILD_DIR)/flags
+$(shell mkdir -p $(BUILD_DIR); echo '$(CC) $(CFLAGS) $(M6502_INLINE_LIMIT)' | cmp -s - $(FLAGS_STAMP) || echo '$(CC) $(CFLAGS) $(M6502_INLINE_LIMIT)' > $(FLAGS_STAMP))
+$(C_OBJECTS) $(BRIDGE_OBJECTS) $(ASM_OBJECTS): $(FLAGS_STAMP)
+
+# M6502_INLINE_LIMIT=N: the 6502 core with -finline-limit=N (EXTRA_DEFS=-DM6502_SOFT_INLINE)
+ifneq ($(M6502_INLINE_LIMIT),)
+$(BUILD_DIR)/m6502.o: CFLAGS += -finline-limit=$(M6502_INLINE_LIMIT)
+endif
 
 PACKED_BIN := c64.bin
 PAD_LOGO := assets/pad.png

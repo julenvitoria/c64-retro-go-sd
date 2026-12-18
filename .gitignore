@@ -3,3 +3,5 @@
 /port/*.bin
 __pycache__/
 *.pyc
+port/build*/
+port/c64-*.bin

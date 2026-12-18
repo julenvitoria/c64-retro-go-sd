@@ -26,7 +26,15 @@
  * cycle, and the register window spills of a deep call chain, cost more
  * than the code size
  */
+#ifdef M6502_SOFT_INLINE
+/* A console's: GCC chooses what to inline -- 55 KB of code at -O2 instead
+ * of 177, which fits its 64 KB ITCM, where a few calls cost less than the
+ * instruction cache's misses on a core three times its size
+ */
+#define INLINE static inline
+#else
 #define INLINE static inline __attribute__((always_inline))
+#endif
 
 /* ---- Bus cycles ---- */
 
