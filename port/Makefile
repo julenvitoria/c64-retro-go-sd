@@ -18,6 +18,13 @@ CORE_ENTRY := app_main
 CBM := ../third_party/cbm
 EMU := ../third_party/esp32emu
 
+# NO_C128=1: the core runs a C64 only; the C128's Z80, MMU and VDC (36 KB
+# of code) are left out, and no_c128.c stands in for what the C64's code
+# names of them (never called: cbm_init's model is always the C64). The
+# RAM_EMU they took is the heap's
+NO_C128 ?= 1
+NO_C128_OUT := $(if $(filter 1,$(NO_C128)),$(CBM)/c128.c $(CBM)/vdc.c)
+
 CORE_C_SOURCES := \
 c64_main.c \
 c64_heap.c \
@@ -25,9 +32,9 @@ osk.c \
 c64_libc.c \
 diskspace_cbm.c \
 ../src/tape.c \
-$(wildcard $(CBM)/*.c) \
+$(filter-out $(NO_C128_OUT),$(wildcard $(CBM)/*.c)) \
 $(EMU)/m6502/m6502.c $(EMU)/m6502/m6502_dbg.c \
-$(EMU)/z80/z80.c $(EMU)/z80/z80_dbg.c
+$(if $(filter 1,$(NO_C128)),no_c128.c,$(EMU)/z80/z80.c $(EMU)/z80/z80_dbg.c)
 
 CORE_C_INCLUDES = -I$(CBM)/include -I$(CBM) -I$(EMU)/m6502/include -I$(EMU)/z80/include \
 -I$(EMU)/emudbg/include -I$(EMU)/diskspace/include
