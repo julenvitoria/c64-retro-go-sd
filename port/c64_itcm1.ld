@@ -1,6 +1,6 @@
-/* The C64's link with an ITCM segment, variant 1 of an A/B on the console
- * (ITCM=1; port/Makefile says what each holds): the SDK's default script
- * (sdk/ld/core_ram_emu.ld) and a .core_itcm section first. */
+/* The C64's link (ITCM=1, the default): the SDK's default script
+ * (sdk/ld/core_ram_emu.ld) and a .core_itcm section first, with the chips
+ * and the resampler; port/Makefile has the console's numbers. */
 
 INCLUDE gnw_ram_emu.ld
 INCLUDE gnw_itcm_core.ld

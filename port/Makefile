@@ -34,21 +34,24 @@ CORE_C_INCLUDES = -I$(CBM)/include -I$(CBM) -I$(EMU)/m6502/include -I$(EMU)/z80/
 
 # COVERFLOW and the cheat fields must match the release firmware's layout of
 # retro_emulator_file_t (ACTIVE_FILE). The heap is ours (c64_heap.c).
-# ITCM=1|2|3: what goes into the 64 KB ITCM the firmware leaves a core
-# (c64_itcmN.ld), an A/B for the console: 1 the chips (VIC, CIAs, SID, the
-# drive, the bus) and the resampler; 2 the 6502 core soft-inlined
-# (M6502_SOFT_INLINE: 45 KB, not 177) and the VIC's drawing; 3 a smaller
-# soft 6502 (-finline-limit=20) and the chips. 0: all in RAM_EMU (the SDK's
-# script). A soft 6502 leaves 130-200 KB more RAM_EMU to the heap.
-ITCM ?= 0
+# ITCM: what goes into the 64 KB ITCM the firmware leaves a core
+# (c64_itcmN.ld). 1, the default: the chips (VIC, CIAs, SID, the drive, the
+# bus) and the resampler, 28.8 KB. 2: the 6502 core soft-inlined
+# (M6502_SOFT_INLINE: 45 KB, not 177) and the VIC's drawing -- 184 KB more
+# heap, 4-6 % slower. 0: all in RAM_EMU (the SDK's script).
+# The console (Edge of Disgrace's demo / Robocop 2, cycles a frame):
+#   0  4.92 / 2.11 M   heap 568 KB
+#   1  4.93 / 2.10 M   heap 596 KB
+#   2  5.23 / 2.20 M   heap 752 KB
+#   (and a smaller soft core, -finline-limit=20, with the chips: 5.73 / 2.33)
+# The instruction cache was not what the time went to: the chips in the
+# ITCM ran no faster, and the soft core's calls cost more than its misses.
+ITCM ?= 1
 ifneq ($(ITCM),0)
 CORE_LDSCRIPT := c64_itcm$(ITCM).ld
 endif
-ifneq ($(filter 2 3,$(ITCM)),)
+ifeq ($(ITCM),2)
 EXTRA_DEFS += -DM6502_SOFT_INLINE
-endif
-ifeq ($(ITCM),3)
-M6502_INLINE_LIMIT ?= 20
 endif
 
 CORE_C_DEFS := \

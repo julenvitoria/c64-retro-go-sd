@@ -1,6 +1,6 @@
-/* The C64's link with an ITCM segment, variant 2 of an A/B on the console
- * (ITCM=2; port/Makefile says what each holds): the SDK's default script
- * (sdk/ld/core_ram_emu.ld) and a .core_itcm section first. */
+/* The C64's link with ITCM=2: the SDK's default script
+ * (sdk/ld/core_ram_emu.ld) and a .core_itcm section first, with the soft-
+ * inlined 6502 core and the VIC's drawing (more heap, a little slower). */
 
 INCLUDE gnw_ram_emu.ld
 INCLUDE gnw_itcm_core.ld
