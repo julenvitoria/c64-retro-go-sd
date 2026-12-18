@@ -592,15 +592,22 @@ static void note_screen(void)               /* after each frame run */
     still_sig = sig;
 }
 
-/* Another frame for fast disk or fast tape, if it still fits before the
-   vblank: the frame shown began at DWT cycle c0, the last one run took
-   'per'; all of them within three quarters of a refresh, so that the
-   frame's swap and its sound make the next one (counted from the frame's
-   start: from the end of its first frame, a slow frame and its extras ran
-   past the vblank, and the ring ran dry) */
-static bool frame_time_left(uint32_t c0, uint32_t per)
+/* Another frame for fast disk or fast tape, if it still fits: the frame
+   shown began at DWT cycle c0, the last one run took 'per', and all of them
+   within 'quarters' quarters of a refresh (counted from the frame's start:
+   from the end of its first frame, a slow frame and its extras ran past
+   the vblank, and the ring ran dry). Fast tape: three quarters, the
+   frame's swap and its sound make the next refresh. Fast disk: four
+   refreshes -- a frame of a load (the 1541's CPU running) takes 55-65 %
+   of one, two never fitted in three quarters and the loads went no faster
+   (the console's: Maniac Mansion's 1630 frames on, 1626 off); its screen is
+   still and its SID quiet, so the refreshes in between show the same
+   picture and the ring runs dry in silence. 80 ms, the watchdog's quarter. */
+#define FAST_DISK_QUARTERS  16
+#define FAST_TAPE_QUARTERS  3
+static bool frame_time_left(uint32_t c0, uint32_t per, uint32_t quarters)
 {
-    uint32_t budget = get_SystemCoreClock() / FRAME_HZ * 3 / 4;
+    uint32_t budget = get_SystemCoreClock() / FRAME_HZ / 4 * quarters;
     return common_emu_get_dwt_cycles() - c0 + per < budget;
 }
 
@@ -993,7 +1000,7 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
         cbm_run_frame();
         uint32_t c1 = common_emu_get_dwt_cycles();
         note_screen();
-        if (disk_loading_quietly() && frame_time_left(c0, c1 - c0)) {
+        if (disk_loading_quietly() && frame_time_left(c0, c1 - c0, FAST_DISK_QUARTERS)) {
             /* more frames while the disk loads, while they fit in the
                frame's time; their sound is dropped, unless it starts */
             static int16_t drop[2 * 256];
@@ -1013,13 +1020,13 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
                 c64_disk_fast_frames++;
                 wdog_refresh();
                 per = common_emu_get_dwt_cycles() - f0;
-            } while (disk_loading_quietly() && frame_time_left(c0, per));
+            } while (disk_loading_quietly() && frame_time_left(c0, per, FAST_DISK_QUARTERS));
         } else if (fast_tape && tape_moving()) {
             /* more frames while the tape moves, while they fit in the
                frame's time; their sound is dropped */
             static int16_t drop[2 * 256];
             uint32_t per = c1 - c0;
-            while (tape_moving() && frame_time_left(c0, per)) {
+            while (tape_moving() && frame_time_left(c0, per, FAST_TAPE_QUARTERS)) {
                 uint32_t f0 = common_emu_get_dwt_cycles();
                 while (cbm_audio_render(drop, 256) > 0) {}
                 cbm_run_frame();
