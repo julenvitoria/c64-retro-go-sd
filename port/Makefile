@@ -51,6 +51,8 @@ CORE_C_INCLUDES = -I$(CBM)/include -I$(CBM) -I$(EMU)/m6502/include -I$(EMU)/z80/
 #   0  4.92 / 2.11 M   heap 568 KB
 #   1  4.93 / 2.10 M   heap 596 KB
 #   2  5.23 / 2.20 M   heap 752 KB
+#   (heaps as they were with 4 KB blocks and 8 + 24 KB left to the firmware;
+#   since: 1 is 676 KB, the ITCM's leftover 34 KB of it)
 #   (and a smaller soft core, -finline-limit=20, with the chips: 5.73 / 2.33)
 # The instruction cache was not what the time went to: the chips in the
 # ITCM ran no faster, and the soft core's calls cost more than its misses.

@@ -3,7 +3,7 @@
    Everything the emulation is -- the C64, its drive, the disk and what was
    written to it, the SID's queue, this port's own variables -- lives in the
    core's .data and .bss (RAM_EMU) and in its heap's regions (RAM_EMU, DTCM,
-   AHB: c64_heap.c). A state is those bytes as they are; loaded, they go back
+   AHB, the ITCM after the code: c64_heap.c). A state is those bytes as they are; loaded, they go back
    where they were, so every pointer from one to another holds. Hence a state
    is for this very build (a CRC of its code, RAM_EMU's and the ITCM's), these
    very regions (their addresses and sizes) and this game (its path): any

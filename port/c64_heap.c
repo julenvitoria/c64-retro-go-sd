@@ -1,6 +1,6 @@
 /* The core's heap on the console: TLSF (third_party/tlsf) over what is left
    of RAM_EMU after the core's code and BSS, with DTCM and part of the AHB
-   heap added (c64_main.c).
+   heap and what the ITCM has after the core's code added (c64_main.c).
 
    The SDK's malloc is the firmware's AHB newlib heap, ~56 KB; the
    emulation needs a few hundred KB at start (the C64's RAM, the ROMs, a

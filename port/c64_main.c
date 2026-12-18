@@ -50,8 +50,14 @@
 #define FRAME_SAMPLES   (SAMPLE_RATE / FRAME_HZ)
 #define LCD_W           GW_LCD_WIDTH
 #define LCD_H           GW_LCD_HEIGHT
-#define RAM_RESERVE     (8 * 1024)
-#define AHB_LEAVE       (24 * 1024)
+/* What the heap leaves the firmware while a game runs. RAM_EMU: nothing of
+   the firmware's takes from it then (its ram_malloc is the launcher's: the
+   covers, the lists); 1 KB to spare. AHB, the firmware's own malloc: the
+   flash cache's table (4 KB, made when a cartridge or tape is cached), the
+   save slots' list, the files it opens (a FILE and its 1 KB buffer); 12 KB
+   covers them (TIC-80's measure, 8d1b900). Both were guesses at 8 and 24 */
+#define RAM_RESERVE     (1 * 1024)
+#define AHB_LEAVE       (12 * 1024)
 #define DTCM_HEAP_MAX   (128 * 1024)
 #define AHB_HEAP_MAX    (96 * 1024)
 #define ROM_DIR         "/bios/c64"
@@ -910,17 +916,20 @@ static void fail(const char *what, const char *detail)
 
 /* -------------------------------------------------------------------- main */
 
-/* A block for the heap with its start rounded up and its end down to 4 KB,
+/* A block for the heap with its start rounded up and its end down to 8
+   bytes (all TLSF needs: at 4 KB, as it was, each block lost up to 8 KB),
    and no more than cap */
 static void *heap_block(void *p, size_t n, size_t cap, size_t *out)
 {
     *out = 0;
     if (!p) return NULL;
-    uintptr_t a = ((uintptr_t)p + 4095) & ~(uintptr_t)4095, e = ((uintptr_t)p + n) & ~(uintptr_t)4095;
+    uintptr_t a = ((uintptr_t)p + 7) & ~(uintptr_t)7, e = ((uintptr_t)p + n) & ~(uintptr_t)7;
     if (e <= a) return NULL;
     *out = e - a < cap ? e - a : cap;
     return (void *)a;
 }
+
+extern char __CORE_ITCM_CODE_END__[] __attribute__((weak));
 
 static void heap_setup(void)
 {
@@ -940,9 +949,24 @@ static void heap_setup(void)
         void *p = heap_block(ahb_malloc(ahb_n), ahb_n, AHB_HEAP_MAX, &ahb_n);
         if (!c64_heap_add(p, ahb_n)) ahb_n = 0;
     }
-    c64_heap_size = (uint32_t)(heap_n + dtc_n + ahb_n);
-    printf("c64: heap %u KB + DTCM %u KB (of %u free) + AHB %u KB (of %u free)\n", (unsigned)(heap_n >> 10),
-           (unsigned)(dtc_n >> 10), (unsigned)(dn >> 10), (unsigned)(ahb_n >> 10), (unsigned)(an >> 10));
+    /* what the ITCM has after the core's code (the chips, c64_itcm1.ld:
+       ~30 KB of 64): data there is read and written at full speed. The
+       SD card is read through the firmware's own buffer and copied, so a
+       disk's track can be here too. The firmware's logo cache asks the
+       ITCM for 8 KB blocks and copes without; itc_malloc refuses with
+       0xffffffff, not NULL. A block inside the core's code is refused */
+    size_t in = itc_get_free_size(), itc_n = 0;
+    if (in > 4096 + 256) {
+        itc_n = in - 256;
+        void *p = itc_malloc(itc_n);
+        if (p == (void *)0xffffffff || (__CORE_ITCM_CODE_END__ && (char *)p < __CORE_ITCM_CODE_END__)) p = NULL;
+        p = heap_block(p, itc_n, SIZE_MAX, &itc_n);
+        if (!c64_heap_add(p, itc_n)) itc_n = 0;
+    }
+    c64_heap_size = (uint32_t)(heap_n + dtc_n + ahb_n + itc_n);
+    printf("c64: heap %u KB + DTCM %u KB (of %u free) + AHB %u KB (of %u free) + ITCM %u KB\n", (unsigned)(heap_n >> 10),
+           (unsigned)(dtc_n >> 10), (unsigned)(dn >> 10), (unsigned)(ahb_n >> 10), (unsigned)(an >> 10),
+           (unsigned)(itc_n >> 10));
 }
 
 void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
