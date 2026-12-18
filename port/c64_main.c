@@ -241,6 +241,7 @@ static int32_t rs_acc = RS_ADJ0 * RS_KI;
 volatile int32_t c64_rs_adjust;             /* (for a probe) the last frame's nudge */
 volatile uint32_t c64_snd_peak;             /* (for a probe) the loudest SID sample of the last 64 frames */
 volatile uint32_t c64_snd_reprimed;         /* (for a probe) the times the ring ran dry and was refilled */
+static uint32_t snd_frame_peak;             /* the loudest SID sample of the last frame rendered */
 
 static void sound_at_vblank(void)
 {
@@ -284,12 +285,15 @@ static void audio_submit(void)
        out its timeout every few frames (gmrunner's lesson) */
     pcm_audio_set(muted ? 0 : vol, 1);
     pcm_audio_enable(1);
+    bool gap;
     {
         uint32_t e = dma_counter;
         uint16_t tl = ring_tail;
         int due = (int)(e - snd_edges) * DMA_HALF;
         int took = (tl - snd_tail) & (RING - 1);
-        if (due > took && !muted && c64_frames > 8 && (int)(e - snd_edges) <= 14)
+        gap = due > took;
+        /* (muted as well: the ring is played at volume 0, taken all the same) */
+        if (gap && c64_frames > 8 && (int)(e - snd_edges) <= 14)
             c64_snd_under += (uint32_t)(due - took);
         snd_edges = e;
         snd_tail = tl;
@@ -302,11 +306,12 @@ static void audio_submit(void)
     }
     uint16_t h = ring_head;
     int err = RS_TARGET - snd_level;
-    if (snd_level < -DMA_HALF) {
-        /* more than a half short at the vblank: the ring ran dry (the loop
-           stood still -- the pause menu, a disk written back), the gap is
-           there already. Silence up to the level wanted, rather than the
-           pitch raised its 2 % for seconds while the ring fills again */
+    if (gap && snd_level < RS_TARGET / 2) {
+        /* the DMA found the ring dry since the last frame (the loop stood
+           still -- the pause menu, a disk written back): the gap is there
+           already. Silence up to the level wanted, rather than the pitch
+           raised its 2 % for seconds while the ring fills again (the level
+           itself cannot say it: a dry ring reads 0 to -DMA_HALF) */
         for (int i = 0; i < err && ((h + 1) & (RING - 1)) != ring_tail; i++) {
             ring[h] = 0;
             h = (uint16_t)((h + 1) & (RING - 1));
@@ -323,10 +328,12 @@ static void audio_submit(void)
     c64_rs_adjust = adjust;
     uint32_t step = (uint32_t)(RS_STEP - adjust);   /* a ring running low: shorter steps, more samples */
     int n;
+    uint32_t frame_peak = 0;
     while ((n = cbm_audio_render(in, 256)) > 0) {
         for (int k = 0; k < n; k++) {
             int x = in[2 * k], p = rs_prev;
-            if ((uint32_t)(x < 0 ? -x : x) > snd_peak) snd_peak = (uint32_t)(x < 0 ? -x : x);
+            uint32_t ax = (uint32_t)(x < 0 ? -x : x);
+            if (ax > frame_peak) frame_peak = ax;
             while (rs_pos < 65536) {
                 if (((h + 1) & (RING - 1)) != ring_tail) {  /* (a full ring drops the sample) */
                     ring[h] = (int16_t)(p + (int32_t)(((int64_t)(x - p) * rs_pos) >> 16));
@@ -340,6 +347,8 @@ static void audio_submit(void)
     }
     __asm__ volatile("" ::: "memory");      /* the samples before the head that shows them */
     ring_head = h;
+    snd_frame_peak = frame_peak;
+    if (frame_peak > snd_peak) snd_peak = frame_peak;
 }
 
 /* the frame's pacing is the panel's (frame_begin waits for the swap): this
@@ -561,6 +570,57 @@ static bool tape_moving(void)
     cbm_tape_status_t t;
     cbm_tape_status(&t);
     return t.moving;
+}
+
+/* Fast disk: while drive 8's motor runs, the screen has stayed the same for
+   half a second and the SID is quiet -- a load at its LOADING screen, the
+   minute or two a disk game takes -- as many frames as fit in a frame's
+   time are run, only the last shown, their sound dropped. A loader that
+   plays music or shows something, a demo that loads as it plays, keep the
+   machine's speed. On at first; the pause menu turns it off (kept). */
+#define FAST_DISK_KEY   "C64FastDisk"
+#define QUIET_PEAK      1024                /* of 32767: the SID silent, or nearly */
+static bool fast_disk = true;
+static char fast_disk_value[4];
+static uint32_t still_frames, still_sig;
+volatile uint32_t c64_disk_fast_frames;     /* (for a probe) frames run beyond the shown ones (fast disk) */
+
+static void note_screen(void)               /* after each frame run */
+{
+    uint32_t sig = cbm_screen_signature();
+    still_frames = sig == still_sig ? still_frames + 1 : 0;
+    still_sig = sig;
+}
+
+/* Another frame for fast disk or fast tape, if it still fits before the
+   vblank: the frame shown began at DWT cycle c0, the last one run took
+   'per'; all of them within three quarters of a refresh, so that the
+   frame's swap and its sound make the next one (counted from the frame's
+   start: from the end of its first frame, a slow frame and its extras ran
+   past the vblank, and the ring ran dry) */
+static bool frame_time_left(uint32_t c0, uint32_t per)
+{
+    uint32_t budget = get_SystemCoreClock() / FRAME_HZ * 3 / 4;
+    return common_emu_get_dwt_cycles() - c0 + per < budget;
+}
+
+static bool disk_loading_quietly(void)
+{
+    if (!fast_disk || still_frames < FRAME_HZ / 2 || snd_frame_peak > QUIET_PEAK) return false;
+    cbm_disk_status_t d;
+    cbm_disk_status(&d);
+    return d.motor[0];
+}
+
+static bool fast_disk_cb(odroid_dialog_choice_t *option, odroid_dialog_event_t event, uint32_t repeat)
+{
+    (void)repeat;
+    if (event == ODROID_DIALOG_PREV || event == ODROID_DIALOG_NEXT || event == ODROID_DIALOG_ENTER) {
+        fast_disk = !fast_disk;
+        odroid_settings_app_int32_set(FAST_DISK_KEY, fast_disk);
+    }
+    snprintf(option->value, 4, "%s", fast_disk ? "On" : "Off");
+    return false;
 }
 
 /* ------------------------------------------------------------- the game file */
@@ -874,6 +934,7 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
     c64_stage = ST_INIT;
 
     if (game_kind == KIND_DISK && !cbm_disk_insert(0, game_path)) fail("cannot read the disk", game_path);
+    if (game_kind == KIND_DISK) fast_disk = odroid_settings_app_int32_get(FAST_DISK_KEY, 1) != 0;
     if (game_kind == KIND_TAPE) {
         /* read where the firmware maps it from the flash, as a cartridge */
         uint32_t size = ACTIVE_FILE->size;
@@ -906,16 +967,23 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
         odroid_input_read_gamepad(&joy);
         tape_value_of(tape_value);
         snprintf(fast_value, sizeof fast_value, "%s", fast_tape ? "On" : "Off");
+        snprintf(fast_disk_value, sizeof fast_disk_value, "%s", fast_disk ? "On" : "Off");
         snprintf(joy_value, sizeof joy_value, "Port %d", joy_port);
         snprintf(view_value, sizeof view_value, "%s", view_name[view]);
-        odroid_dialog_choice_t options[] = {
-            { 100, "Joystick", joy_value, 1, &joy_port_cb },
-            { 104, "Screen", view_value, 1, &view_cb },
-            { 101, "Tape", tape_value, game_kind == KIND_TAPE, &tape_cb },
-            { 102, "Rewind tape", (char *)"", game_kind == KIND_TAPE, &rewind_cb },
-            { 103, "Fast tape", fast_value, game_kind == KIND_TAPE, &fast_cb },
-            ODROID_DIALOG_CHOICE_LAST,
-        };
+        /* only the rows the game has: the dialog shows a row it cannot
+           select (enabled 0) all the same, as if it could */
+        odroid_dialog_choice_t options[8];
+        int no = 0;
+        options[no++] = (odroid_dialog_choice_t){ 100, "Joystick", joy_value, 1, &joy_port_cb };
+        options[no++] = (odroid_dialog_choice_t){ 104, "Screen", view_value, 1, &view_cb };
+        if (game_kind == KIND_TAPE) {
+            options[no++] = (odroid_dialog_choice_t){ 101, "Tape", tape_value, 1, &tape_cb };
+            options[no++] = (odroid_dialog_choice_t){ 102, "Rewind tape", (char *)"", 1, &rewind_cb };
+            options[no++] = (odroid_dialog_choice_t){ 103, "Fast tape", fast_value, 1, &fast_cb };
+        }
+        if (game_kind == KIND_DISK)
+            options[no++] = (odroid_dialog_choice_t){ 105, "Fast disk", fast_disk_value, 1, &fast_disk_cb };
+        options[no++] = (odroid_dialog_choice_t)ODROID_DIALOG_CHOICE_LAST;
         common_emu_input_loop(&joy, options, &repaint);
         input(&joy);
         autostart();
@@ -924,16 +992,40 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
         uint32_t c0 = common_emu_get_dwt_cycles();
         cbm_run_frame();
         uint32_t c1 = common_emu_get_dwt_cycles();
-        if (fast_tape && tape_moving()) {
-            /* more frames while the tape moves, for up to a frame's time;
-               their sound is dropped */
-            uint32_t t0 = HAL_GetTick();
+        note_screen();
+        if (disk_loading_quietly() && frame_time_left(c0, c1 - c0)) {
+            /* more frames while the disk loads, while they fit in the
+               frame's time; their sound is dropped, unless it starts */
             static int16_t drop[2 * 256];
-            while (tape_moving() && HAL_GetTick() - t0 < 1000 / FRAME_HZ - 4) {
+            uint32_t per;
+            do {
+                uint32_t f0 = common_emu_get_dwt_cycles();
+                int n;
+                uint32_t peak = 0;
+                while ((n = cbm_audio_render(drop, 256)) > 0)
+                    for (int k = 0; k < n; k++) {
+                        uint32_t ax = (uint32_t)(drop[2 * k] < 0 ? -drop[2 * k] : drop[2 * k]);
+                        if (ax > peak) peak = ax;
+                    }
+                snd_frame_peak = peak;
+                cbm_run_frame();
+                note_screen();
+                c64_disk_fast_frames++;
+                wdog_refresh();
+                per = common_emu_get_dwt_cycles() - f0;
+            } while (disk_loading_quietly() && frame_time_left(c0, per));
+        } else if (fast_tape && tape_moving()) {
+            /* more frames while the tape moves, while they fit in the
+               frame's time; their sound is dropped */
+            static int16_t drop[2 * 256];
+            uint32_t per = c1 - c0;
+            while (tape_moving() && frame_time_left(c0, per)) {
+                uint32_t f0 = common_emu_get_dwt_cycles();
                 while (cbm_audio_render(drop, 256) > 0) {}
                 cbm_run_frame();
                 c64_fast_frames++;
                 wdog_refresh();
+                per = common_emu_get_dwt_cycles() - f0;
             }
         }
         frame_end();

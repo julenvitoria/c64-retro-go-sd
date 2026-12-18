@@ -50,7 +50,11 @@ Free games to start with: [wagiminator/C64-Games](https://github.com/wagiminator
 - **Disks** (`.d64`, `.g64`, `.d71`) go in drive 8; the core types
   `LOAD"*",8,1` once BASIC is ready, and `RUN` when the load is over. A
   game that saves (high scores, positions) writes the disk on the card,
-  a few seconds after the drive stops and when you leave.
+  a few seconds after the drive stops and when you leave. While the drive
+  loads at a still, silent screen (LOADING, a blank screen), the C64 runs
+  as fast as the console can (**Fast disk**, on unless the pause menu
+  turns it off); a loader with music or pictures, or a demo that loads as
+  it plays, keeps the machine's speed.
 - **Programs** (`.prg`, `.t64`) are put in memory as LOAD would, then RUN.
 - **Cartridges** (`.crt`: normal, Ocean, Fun Play, Super Games, System 3,
   Dinamic, Magic Desk, Simons' BASIC, EasyFlash read-only) start by
@@ -89,7 +93,8 @@ more than one disk. GAME closes it too.
 - **Screen:** where the 240 lines sit: *Middle* (20 lines of border above
   and below), *Top* (40 above) or *Bottom* (40 below, for games with
   sprites in the lower border). The C64's 200 lines are whole in all three.
-- **Tape**, **Rewind tape** and **Fast tape** for a `.tap`.
+- **Tape**, **Rewind tape** and **Fast tape** for a `.tap`, **Fast disk**
+  for a disk.
 
 The joystick port and the screen are kept for each game, in
 `/data/c64/<game>.cfg`.
