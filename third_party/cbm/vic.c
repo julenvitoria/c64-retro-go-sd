@@ -70,9 +70,9 @@ static unsigned s_diag_w22, s_diag_w23, s_diag_w27, s_diag_w15, s_diag_w12;
 #endif
 
 /* The line being drawn: colour indices and foreground flags */
-static uint8_t s_pix[WIN_W] __attribute__((aligned(4)));
+static uint8_t s_pix[WIN_W + 8] __attribute__((aligned(4)));   /* (8 more: draw_sprite_pixels) */
 static uint32_t *s_hash;                /* of each line as last written (PSRAM) */
-static uint8_t s_fg[WIN_W];             /* graphics foreground (for priority, collisions) */
+static uint8_t s_fg[WIN_W + 8] __attribute__((aligned(4)));    /* graphics foreground (for priority, collisions; 8 more: fg_bits) */
 static uint16_t *s_out;                 /* the frame's row, NULL outside the window */
 #ifdef CBM_FRAME_CROP
 static uint16_t s_off_frame[1];         /* s_out for a window row the frame leaves out */
@@ -164,6 +164,8 @@ static inline int x_of_cycle(int k)
  * order, little-endian)
  */
 static uint64_t s_mask[256];
+static uint8_t s_rev[256];              /* b's bits in reverse order */
+static uint16_t s_spread[256];          /* b's bits each doubled (sprite expansion) */
 #define REP(c)          ((uint64_t)(c) * 0x0101010101010101ULL)
 
 static void init_masks(void)
@@ -176,6 +178,16 @@ static void init_masks(void)
             }
         }
         s_mask[b] = m;
+        uint8_t rv = 0;
+        uint16_t sp = 0;
+        for (int i = 0; i < 8; i++) {
+            if (b & (1 << i)) {
+                rv |= 0x80 >> i;
+                sp |= 3u << (2 * i);
+            }
+        }
+        s_rev[b] = rv;
+        s_spread[b] = sp;
     }
 }
 
@@ -334,7 +346,105 @@ static inline int sprite_x(int i)
     return sx;
 }
 
-/* Sprites over [x0, x1); collisions */
+/* A sprite's pixels as masks, bit k its k-th pixel from its x (24 or 48):
+ * which pixels show each of the colours 1-3 (multicolour: $D025, its own,
+ * $D026; one colour: its own as 2). From the 24 bits reversed into pixel
+ * order (s_rev), a pair's high bit then at the even pixel and its low bit
+ * at the odd one, and each bit doubled by expansion (s_spread).
+ */
+typedef struct { uint64_t v[4]; } spr_masks_t;  /* v[0]: any colour */
+
+static inline uint64_t spread24(uint32_t m)
+{
+    return (uint64_t)s_spread[m & 255] | ((uint64_t)s_spread[(m >> 8) & 255] << 16)
+        | ((uint64_t)s_spread[m >> 16] << 32);
+}
+
+static void sprite_masks(int i, spr_masks_t *o)
+{
+    uint32_t d = s_sdata[i];
+    uint32_t px = (uint32_t)s_rev[(d >> 16) & 255] | ((uint32_t)s_rev[(d >> 8) & 255] << 8)
+        | ((uint32_t)s_rev[d & 255] << 16);
+    bool expand = (r[0x1D] >> i) & 1;
+    if (!((r[0x1C] >> i) & 1)) {
+        uint64_t m = expand ? spread24(px) : px;
+        o->v[0] = o->v[2] = m;
+        o->v[1] = o->v[3] = 0;
+        return;
+    }
+    uint32_t hi = px & 0x555555, lo = px & 0xAAAAAA;
+    hi |= hi << 1;
+    lo |= lo >> 1;
+    uint32_t v[4] = { hi | lo, lo & ~hi, hi & ~lo, hi & lo };
+    for (int k = 0; k < 4; k++) {
+        o->v[k] = expand ? spread24(v[k]) : v[k];
+    }
+}
+
+typedef uint32_t vic_word_t __attribute__((may_alias));
+
+/* Each sprite's masks made once a span, for the collisions and the drawing
+ * both (draw() clears s_span_made) */
+static spr_masks_t s_span_masks[8];
+static uint8_t s_span_made;
+
+static inline const spr_masks_t *span_masks(int i)
+{
+    if (!(s_span_made & (1u << i))) {
+        sprite_masks(i, &s_span_masks[i]);
+        s_span_made |= 1u << i;
+    }
+    return &s_span_masks[i];
+}
+
+/* s_fg[x .. x + n) (n <= 48) as bits: aligned words of four flags (0 or
+ * 1), four bits a multiply (the console has no unaligned access) */
+static inline uint64_t fg_bits(int x, int n)
+{
+    int base = x & ~3, end = x + n;
+    const vic_word_t *w = (const vic_word_t *)(s_fg + base);
+    uint64_t m = 0;
+    for (int k = 0; base + k < end; k += 4) {
+        m |= (uint64_t)(((*w++ * 0x01020408u) >> 24) & 15) << k;
+    }
+    m >>= x - base;
+    return m & ((1ull << n) - 1);
+}
+
+/* The sprite's pixels in [lo, hi) of mask cut into s_pix from window x
+ * wx, four at a time in aligned words: each colour's mask bits as byte
+ * masks (s_mask4), the word read, merged and written back whole (bytes
+ * outside the span are written as they were: s_pix has 8 to spare)
+ */
+static const uint32_t s_mask4[16] = {
+    0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00FF0000, 0x00FF00FF, 0x00FFFF00, 0x00FFFFFF,
+    0xFF000000, 0xFF0000FF, 0xFF00FF00, 0xFF00FFFF, 0xFFFF0000, 0xFFFF00FF, 0xFFFFFF00, 0xFFFFFFFF,
+};
+
+static inline void draw_sprite_pixels(int wx, int lo, int hi, const spr_masks_t *sm, uint64_t cut,
+                                      const uint8_t col[4])
+{
+    int off = wx & 3;
+    uint64_t m1 = (sm->v[1] & cut) << off, m2 = (sm->v[2] & cut) << off, m3 = (sm->v[3] & cut) << off;
+    uint32_t c1 = col[1] * 0x01010101u, c2 = col[2] * 0x01010101u, c3 = col[3] * 0x01010101u;
+    vic_word_t *w = (vic_word_t *)(s_pix + (wx & ~3));
+    for (int k = (lo + off) & ~3; k < hi + off; k += 4) {
+        uint32_t b1 = s_mask4[(m1 >> k) & 15], b2 = s_mask4[(m2 >> k) & 15], b3 = s_mask4[(m3 >> k) & 15];
+        uint32_t b = b1 | b2 | b3;
+        if (b) {
+            w[k >> 2] = (w[k >> 2] & ~b) | (c1 & b1) | (c2 & b2) | (c3 & b3);
+        }
+    }
+}
+
+/* Sprites over [x0, x1), sprite 0 drawn last (in front); sprite-background
+ * collisions. A pixel at a time it was a third of what Edge of Disgrace's
+ * sprite-heavy part cost the VIC; now each sprite's colours are masks cut
+ * to the span, merged four pixels a word, and the foreground under them read
+ * as bits only when needed (priority, a collision not yet flagged). The
+ * same pixels and the same $D01F as before (40 million random spans
+ * against the old loop).
+ */
 static void draw_sprites(int x0, int x1)
 {
     if (!s_sline) {
@@ -342,34 +452,36 @@ static void draw_sprites(int x0, int x1)
     }
     uint8_t sb = 0;
     for (int i = 7; i >= 0; i--) {
-        if (!(s_sline & (1u << i))) {
+        uint8_t bit = 1u << i;
+        if (!(s_sline & bit)) {
             continue;
         }
-        int sx = sprite_x(i);
-        int wx = sx - WIN_X0;
-        bool xexp = (r[0x1D] >> i) & 1, mc = (r[0x1C] >> i) & 1, behind = (r[0x1B] >> i) & 1;
-        int w = xexp ? 48 : 24;
-        int a = wx > x0 ? wx : x0, b = wx + w < x1 ? wx + w : x1;
-        uint8_t colors[4] = { 0, r[0x25] & 15, r[0x27 + i] & 15, r[0x26] & 15 };
-        uint32_t d = s_sdata[i];
-        for (int x = a; x < b; x++) {
-            int bitpos = (x - wx) >> xexp;
-            uint8_t v;
-            if (mc) {
-                v = (d >> (22 - (bitpos & ~1))) & 3;
-            } else {
-                v = ((d >> (23 - bitpos)) & 1) ? 2 : 0;
+        int wx = sprite_x(i) - WIN_X0;
+        int w = (r[0x1D] & bit) ? 48 : 24;
+        int lo = x0 - wx, hi = x1 - wx;
+        if (lo < 0) lo = 0;
+        if (hi > w) hi = w;
+        if (lo >= hi) {
+            continue;
+        }
+        const spr_masks_t *sm = span_masks(i);
+        uint64_t cut = ((1ull << hi) - 1) & ~((1ull << lo) - 1);
+        uint64_t any = sm->v[0] & cut;
+        if (!any) {
+            continue;
+        }
+        bool behind = r[0x1B] & bit;
+        if (behind || !((r[0x1F] | sb) & bit)) {
+            uint64_t fg = fg_bits(wx + lo, hi - lo) << lo;
+            if (any & fg) {
+                sb |= bit;
             }
-            if (!v) {
-                continue;
-            }
-            if (s_fg[x]) {
-                sb |= 1u << i;          /* sprite-background collision */
-            }
-            if (!(behind && s_fg[x])) {
-                s_pix[x] = colors[v];
+            if (behind) {
+                cut &= ~fg;
             }
         }
+        const uint8_t col[4] = { 0, r[0x25] & 15, r[0x27 + i] & 15, r[0x26] & 15 };
+        draw_sprite_pixels(wx, lo, hi, sm, cut, col);
     }
     if (sb) {
         if (!r[0x1F]) {
@@ -380,32 +492,13 @@ static void draw_sprites(int x0, int x1)
     }
 }
 
-/* Sprite-sprite collisions need the sprites' own bits per pixel. Each
- * sprite's pixels are a mask (bit k: its k-th pixel from its x, 24 or 48),
- * cut to the span; two sprites collide if their masks, shifted by the
- * distance between them, meet. It was a pixel at a time for every sprite:
- * Edge of Disgrace's portraits under 6-8 sprites cost 66,000 turns of that
- * loop a frame (118,000 at their peak), the most of what made that part
- * slow. The same bits come out (20 million random and edge spans against
- * the old loop, build/run/coll/t.c).
+/* Sprite-sprite collisions: two sprites collide if their masks (any
+ * colour), cut to the span and shifted by the distance between them, meet.
+ * It was a pixel at a time for every sprite: Edge of Disgrace's portraits
+ * under 6-8 sprites cost 66,000 turns of that loop a frame (118,000 at
+ * their peak), the most of what made that part slow. The same bits come
+ * out (20 million random and edge spans against the old loop).
  */
-static uint64_t sprite_mask(uint32_t data, bool expand, bool multi)
-{
-    uint32_t m = 0;
-    if (multi) {
-        for (int p = 0; p < 12; p++)
-            if ((data >> (22 - 2 * p)) & 3) m |= 3u << (2 * p);
-    } else {
-        for (int k = 0; k < 24; k++)
-            if ((data >> (23 - k)) & 1) m |= 1u << k;
-    }
-    if (!expand) return m;
-    uint64_t e = 0;
-    for (int k = 0; k < 24; k++)
-        if ((m >> k) & 1) e |= 3ull << (2 * k);
-    return e;
-}
-
 static void sprite_collisions(int x0, int x1)
 {
     if (!s_sline || !(s_sline & (s_sline - 1))) {
@@ -431,8 +524,7 @@ static void sprite_collisions(int x0, int x1)
         if (lo >= hi) {
             continue;
         }
-        uint64_t m = sprite_mask(s_sdata[i], expand, (r[0x1C] >> i) & 1);
-        m &= ((1ull << hi) - 1) & ~((1ull << lo) - 1);
+        uint64_t m = span_masks(i)->v[0] & ((1ull << hi) - 1) & ~((1ull << lo) - 1);
         xs[count] = x;
         ms[count] = m;
         bits[count] = 1u << i;
@@ -530,6 +622,7 @@ static void draw(int x1)
         draw_graphics(x0, x1);
         draw_border(x0, x1);
     }
+    s_span_made = 0;
     sprite_collisions(x0, x1);
     draw_sprites(x0, x1);
 }
