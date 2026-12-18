@@ -9,9 +9,14 @@ the SID, both CIAs and a real 1541 drive with its own 6502, so fast loaders
 and most copy protections work as on the machine. It is trimmed to fit
 the console's memory and checked against the original on the PC.
 
-**State:** it runs under gwemu (the console emulator): disks, programs and
-cartridges start by themselves and play. It has not been tried on a real
-console yet.
+**State:** it runs on the console (a Zelda Game & Watch), with sound, at
+the PAL C64's 50.125 frames a second: disks, programs, cartridges and
+tapes start by themselves and play. Tried there: Robocop 2, Prince of
+Persia (EasyFlash), Mayhem in Monsterland, Turrican II, Maniac Mansion,
+Edge of Disgrace (with its disk swaps) and more; on the PC also Winter
+Games' and The Last Ninja's fast loaders. The heaviest parts of some
+demos are still beyond the console's speed (Edge of Disgrace: 36 frames a
+second in places).
 
 ## On the SD card
 

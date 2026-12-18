@@ -10,9 +10,14 @@ los cargadores rápidos y la mayoría de las protecciones funcionan como en
 la máquina. Está recortado para caber en la memoria de la consola y
 comprobado contra el original en el PC.
 
-**Estado:** funciona en gwemu (el emulador de la consola): discos,
-programas y cartuchos arrancan solos y se juegan. Aún no se ha probado en
-una consola real.
+**Estado:** funciona en la consola (una Game & Watch de Zelda), con
+sonido, a los 50,125 fotogramas por segundo del C64 PAL: discos,
+programas, cartuchos y cintas arrancan solos y se juegan. Probados ahí:
+Robocop 2, Prince of Persia (EasyFlash), Mayhem in Monsterland, Turrican
+II, Maniac Mansion, Edge of Disgrace (con sus cambios de disco) y más; en
+el PC también los cargadores rápidos de Winter Games y de The Last Ninja.
+Las partes más pesadas de algunas demos aún superan la velocidad de la
+consola (Edge of Disgrace: 36 fotogramas por segundo en algunos tramos).
 
 ## En la tarjeta SD
 
