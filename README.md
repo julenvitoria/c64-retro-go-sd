@@ -14,9 +14,9 @@ the PAL C64's 50.125 frames a second: disks, programs, cartridges and
 tapes start by themselves and play. Tried there: Robocop 2, Prince of
 Persia (EasyFlash), Mayhem in Monsterland, Turrican II, Maniac Mansion,
 Edge of Disgrace (with its disk swaps) and more; on the PC also Winter
-Games' and The Last Ninja's fast loaders. The heaviest parts of some
-demos are still beyond the console's speed (Edge of Disgrace: 36 frames a
-second in places).
+Games' and The Last Ninja's fast loaders. Edge of Disgrace's
+sprite-heavy parts, which ran at 36 frames a second, now keep the 50 too;
+a demo heavier still may not.
 
 ## On the SD card
 
@@ -120,6 +120,7 @@ The joystick port and the screen are kept for each game, in
   game's saves in under a second), so it loads only into the same core build
   and game: a new core does not load the states of an older one.
 - **Not yet:** saving to tape, the C128.
+- **Which games run:** [docs/compatibility.md](docs/compatibility.md).
 
 ## Building
 

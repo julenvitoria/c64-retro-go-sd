@@ -16,8 +16,8 @@ programas, cartuchos y cintas arrancan solos y se juegan. Probados ahí:
 Robocop 2, Prince of Persia (EasyFlash), Mayhem in Monsterland, Turrican
 II, Maniac Mansion, Edge of Disgrace (con sus cambios de disco) y más; en
 el PC también los cargadores rápidos de Winter Games y de The Last Ninja.
-Las partes más pesadas de algunas demos aún superan la velocidad de la
-consola (Edge of Disgrace: 36 fotogramas por segundo en algunos tramos).
+Las partes de Edge of Disgrace cargadas de sprites, que iban a 36
+fotogramas por segundo, ya llevan los 50; una demo aún más pesada quizá no.
 
 ## En la tarjeta SD
 
@@ -123,6 +123,7 @@ El puerto de joystick y la pantalla se guardan para cada juego, en
   380 KB), así que solo carga en la misma compilación del núcleo y el mismo
   juego: un núcleo nuevo no carga las partidas de uno anterior.
 - **Aún no:** grabar en cinta, el C128.
+- **Qué juegos funcionan:** [docs/compatibility.md](docs/compatibility.md) (en inglés).
 
 ## Compilar
 

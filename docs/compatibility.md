@@ -1,0 +1,43 @@
+# What runs: the games of the owner's card (2026-12-18, core 991b4c3)
+
+Two passes over the 81 files of the card's `/roms/c64`:
+
+- **PC** (`build/crop/cbm_host`, the console's build of the emulation): every
+  file started as the core starts it (disks: `LOAD"*",8,1`, then `RUN` once
+  BASIC waits with the drive still; tapes: `LOAD` and PLAY), 200 s (tapes
+  420 s), SPACE and fire pressed after the start, a picture every 10 s.
+- **Console** (Zelda Game & Watch, the core from the card): the same start,
+  then 20 s of SPACE and fire, frames a second, sound gaps and heap refusals
+  counted. 21 games in the time there was: the disks first.
+
+On the console every game measured ran at 50.0-50.3 frames a second with
+no sound gap and no heap refusal, except where Fast disk ran a load in the
+window (the frames shown drop while the extra frames run, silent by
+design): Honeybee, Maniac Mansion, Quod Init Exit, Summer Games.
+
+| Game | PC | Console |
+|---|---|---|
+| algol.d64, atomheart.d64, captaincloudberry.d64, electricwarrior.d64, explodingfish.d64, gruniozerca.d64, gulp-disco.d64, icebloxplus.d64, joegunngold.d64, lumberjack.d64, mayhem-in-monsterland.d64, mazeofdeath.d64, nanakoincastle.d64, sentence.d64, sirababol.d64, snafu.d64 | title or play | 50 f/s |
+| honeybee.d64, maniac-mansion-a.d64, quodinitexit.d64, summer-games.d64 | title or play | 50 f/s, loads in Fast disk |
+| edge-of-disgrace-0.d64 (+1a, 1b by the keyboard's D8) | demo | 50 f/s in its sprite parts |
+| robocop2.crt | play | 50 f/s; save, load and Resume checked |
+| itsmagic.d64 | asks "use the fastloader? (Y/N)" | waits for that key (on-screen keyboard) |
+| last-ninja-a.d64 | title, then the protection fails | needs the original's .g64 |
+| winter-games.d64 | asks "PAL/NTSC fastload (Y/N)" | answer N (Y: black screen) |
+| zak-mckracken-boot.d64 | asks for side 1 (D8) | not measured; joystick in port 1 |
+| last-ninja-b, maniac-mansion-b, turrican2-b, edge-of-disgrace-1a/1b, zak-mckracken-1/2 | second sides | through the keyboard's D8 |
+| thevicesquad, tombstones, trolleyfollies, turrican2-a, uwolquestformoney, zilspleef (.d64) | title or play | not measured |
+| the 13 .crt but Robocop 2 | title or play | not measured (Prince of Persia, Vexor, Zyron, Gulp earlier: 50 f/s) |
+| the 24 .prg | title, menu or play | not measured (Hektic 2 earlier: 50 f/s) |
+| great-escape, lsstrilogy, tai-pan-a, v, zyron-cinta (.tap) | load and title | not measured (Zyron earlier: 50 f/s) |
+
+Notes:
+- shinobidenzero.prg: at game over, fire ("rewind time") resets the C64 to
+  BASIC; on the PC as well, so the game's own doing as far as can be told.
+- Many of the small PRGs (Cout Games' 4 KB compo entries) sit at a text menu
+  waiting for a key; the on-screen keyboard (GAME) types it.
+
+Resume (POWER in a game, then on again): checked on the console both ways.
+Woken from standby, the game goes on from memory; from a cold start the
+core loads `/data/off.sav` (171 KB for Robocop 2, 0.2 s) and goes on where
+it was.
