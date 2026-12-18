@@ -28,6 +28,7 @@ NO_C128_OUT := $(if $(filter 1,$(NO_C128)),$(CBM)/c128.c $(CBM)/vdc.c)
 CORE_C_SOURCES := \
 c64_main.c \
 c64_heap.c \
+c64_state.c \
 osk.c \
 c64_libc.c \
 diskspace_cbm.c \

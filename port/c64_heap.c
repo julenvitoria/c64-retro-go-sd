@@ -28,6 +28,8 @@ static tlsf_t heap;
 static size_t heap_size, heap_used, heap_peak;
 #define MAX_REGIONS 4
 static int nregions;
+static void *region_base[MAX_REGIONS];      /* where each region is (save states: c64_state.c) */
+static size_t region_size[MAX_REGIONS];
 /* for a probe: allocations refused, and the size of the last one */
 volatile uint32_t c64_heap_fails, c64_heap_fail_size;
 
@@ -44,6 +46,8 @@ bool c64_heap_init(void *mem, size_t size)
     heap_size = heap ? size : 0;
     heap_used = heap_peak = 0;
     nregions = heap ? 1 : 0;
+    region_base[0] = mem;
+    region_size[0] = heap ? size : 0;
     return heap != NULL;
 }
 
@@ -61,6 +65,8 @@ bool c64_heap_add(void *mem, size_t size)
 {
     if (!heap || !mem || size < 4096 || nregions == MAX_REGIONS) return false;
     if (!tlsf_add_pool(heap, mem, size)) return false;
+    region_base[nregions] = mem;
+    region_size[nregions] = size;
     nregions++;
     heap_size += size;
     return true;
@@ -106,6 +112,14 @@ void *realloc(void *p, size_t n)
     heap_used -= old;
     count(q, 1);
     return q;
+}
+
+int c64_heap_region(int k, void **base, size_t *size)
+{
+    if (k < 0 || k >= nregions) return 0;
+    *base = region_base[k];
+    *size = region_size[k];
+    return 1;
 }
 
 void c64_heap_stats(size_t *size, size_t *used, size_t *peak)

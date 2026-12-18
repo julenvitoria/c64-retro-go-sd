@@ -72,6 +72,7 @@ SECTIONS
   /* ------------------------------------------------------------------ */
   .data :
   {
+    __CORE_DATA_START__ = .;            /* save states (c64_state.c): from here to __CORE_BSS_END__ */
     *(.data*)
   } >RAM_EMU :data
 

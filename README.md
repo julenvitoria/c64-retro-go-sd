@@ -114,7 +114,11 @@ The joystick port and the screen are kept for each game, in
 - **Sound:** the SID at 31200 Hz, at its own pitch: the resampler follows
   the sound's clock against the panel's.
 - **Speed:** a PAL C64, 50.125 frames a second.
-- **Not yet:** saving to tape, save states, the C128.
+- **Save states:** the pause menu's save and load, and *Resume* (the game
+  saved as the console powers off). A state is the core's memory as it is
+  (about 650 KB), so it loads only into the same core build and game: a new
+  core does not load the states of an older one.
+- **Not yet:** saving to tape, the C128.
 
 ## Building
 

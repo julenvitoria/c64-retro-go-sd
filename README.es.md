@@ -117,7 +117,12 @@ El puerto de joystick y la pantalla se guardan para cada juego, en
 - **Sonido:** el SID a 31200 Hz y en su tono: el remuestreo sigue el reloj
   del sonido frente al de la pantalla.
 - **Velocidad:** un C64 PAL, 50,125 fotogramas por segundo.
-- **Aún no:** grabar en cinta, partidas guardadas de retro-go, el C128.
+- **Partidas guardadas:** guardar y cargar desde el menú de pausa, y
+  *Reanudar* (la partida que se guarda al apagar la consola). Una partida es
+  la memoria del núcleo tal cual (unos 650 KB), así que solo carga en la
+  misma compilación del núcleo y el mismo juego: un núcleo nuevo no carga las
+  partidas de uno anterior.
+- **Aún no:** grabar en cinta, el C128.
 
 ## Compilar
 

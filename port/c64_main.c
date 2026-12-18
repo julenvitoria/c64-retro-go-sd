@@ -40,6 +40,7 @@
 
 #include "cbm.h"
 #include "c64_heap.h"
+#include "c64_state.h"
 #include "osk.h"
 #include "ff.h"
 
@@ -61,6 +62,9 @@
 
 /* Read by a probe (probe.py --watch): how far start-up got, frames run */
 volatile uint32_t c64_stage, c64_frames;
+volatile uint32_t c64_states_loaded;            /* (for a probe) save states loaded */
+volatile uint32_t c64_state_probe;              /* (a probe writes it) 1: save, 2: load, 3: save and load 250 frames on */
+#define PROBE_STATE "/data/c64/probe.sav"
 volatile uint32_t c64_heap_size, c64_heap_used, c64_heap_peak;
 volatile uint32_t c64_cyc_mean, c64_cyc_max;    /* DWT cycles of a frame's emulation, last 64 frames */
 volatile uint32_t c64_snd_under;                /* samples the DMA found the ring without */
@@ -659,6 +663,7 @@ static int kind_of(const char *path)
 enum { AUTO_BOOT = 1, AUTO_LOADING, AUTO_DONE };
 static int game_kind;
 static const char *game_path;
+static const uint8_t *flash_tape, *flash_cart;  /* where the firmware maps them (save states) */
 static int auto_quiet;
 
 static bool basic_waiting(void)
@@ -819,7 +824,54 @@ static uint8_t *load_rom(const char *const *names, size_t size)
 
 /* ------------------------------------------------------ firmware callbacks */
 
-static bool no_state(const char *path) { (void)path; return false; }
+/* Save states (c64_state.c): the core's memory as it is between two frames.
+   A state is for this build and this game, and loaded only whole; then the
+   pointers into the firmware's memory are this session's again: the game's
+   path, the LCD's buffers (drawn whole), the sound (started again: the DMA
+   reads the ring and writes its tail, so it is stopped meanwhile) */
+static bool states;                         /* this build has them (c64_state_init) */
+
+static void state_ext(c64_state_ext_t *x)
+{
+    memset(x, 0, sizeof *x);
+    snprintf(x->game, sizeof x->game, "%s", ACTIVE_FILE ? ACTIVE_FILE->path : "");
+    x->tape = (uint32_t)(uintptr_t)flash_tape;
+    x->cart = (uint32_t)(uintptr_t)flash_cart;
+}
+
+static bool save_state(const char *path)
+{
+    if (!states || c64_stage != ST_RUNNING) return false;
+    c64_state_ext_t x;
+    state_ext(&x);
+    audio_release();
+    bool ok = c64_state_save(path, &x);
+    audio_restart();
+    return ok;
+}
+
+static bool load_state(const char *path)
+{
+    if (!states || (c64_stage != ST_RUNNING && c64_stage != ST_LOADED)) return false;
+    c64_state_ext_t x;
+    state_ext(&x);
+    int r = c64_state_check(path, &x);
+    if (r != C64_STATE_OK) {
+        static const char *why[] = {"", "none", "damaged", "of another core build", "of another game"};
+        printf("c64: state %s not loaded: %s\n", path, why[r]);
+        return false;
+    }
+    const char *game_now = ACTIVE_FILE->path;
+    audio_release();
+    bool ok = c64_state_load(path);
+    /* the memory as saved: this session's pointers again */
+    game_path = game_now;
+    for (int i = 0; i < CBM_FRAME_SLOTS; i++) forget[i] = true;
+    c64_states_loaded++;
+    if (!ok) fail("save state", "read failed half way");
+    audio_restart();
+    return true;
+}
 
 static void core_shutdown(void)
 {
@@ -890,14 +942,13 @@ static void heap_setup(void)
 
 void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
 {
-    (void)load; (void)save_slot;
-    start_paused = 0;                        /* no save states: nothing to hold still for */
+    (void)start_paused;                      /* a loaded state goes on at once */
     gw_core_bridge_init();
     c64_stage = ST_ENTRY;
 
     common_emu_state.pause_after_frames = 0;
     odroid_system_init(APP_ID, SAMPLE_RATE);
-    odroid_system_emu_init(&no_state, &no_state, &screenshot, &core_shutdown, &sleep_wake, NULL, NULL);
+    odroid_system_emu_init(&load_state, &save_state, &screenshot, &core_shutdown, &sleep_wake, NULL, NULL);
     lcd_clear_buffers();
     /* a PAL C64's 50.125 frames a second on a panel refreshed as often: a
        frame has the whole 20 ms before its swap waits a refresh (at 60 Hz
@@ -908,6 +959,7 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
     lcd_set_refresh_rate(50);
     lcd_set_refresh_rate(50125);
     heap_setup();
+    states = c64_state_init();
     c64_stage = ST_HEAP;
 
     if (!ACTIVE_FILE || !ACTIVE_FILE->path[0]) fail("no game selected", NULL);
@@ -947,6 +999,7 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
         uint32_t size = ACTIVE_FILE->size;
         const uint8_t *tap = odroid_overlay_cache_file_in_flash(game_path, &size, false);
         if (!tap || !cbm_tape_insert_image(tap, size, game_path)) fail("cannot use the tape", game_path);
+        flash_tape = tap;
         fast_tape = odroid_settings_app_int32_get(FAST_KEY, C64_FAST_TAPE_DEFAULT) != 0;
     }
     if (game_kind == KIND_CART) {
@@ -954,6 +1007,7 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
         uint32_t size = ACTIVE_FILE->size;
         const uint8_t *crt = odroid_overlay_cache_file_in_flash(game_path, &size, false);
         if (!crt || !cbm_cart_insert_image(crt, size, game_path)) fail("cannot use the cartridge", game_path);
+        flash_cart = crt;
     }
     c64_autostart = game_kind == KIND_CART ? AUTO_DONE : AUTO_BOOT;
     c64_stage = ST_LOADED;
@@ -962,6 +1016,9 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
         c64_heap_stats(&s, &u, &p);
         printf("c64: %s, %u KB of %u KB in use\n", ACTIVE_FILE->name, (unsigned)(u >> 10), (unsigned)(s >> 10));
     }
+    /* "Resume": the state the firmware keeps for the slot, over the game
+       just made (the same allocations: the same regions) */
+    if (load) odroid_system_emu_load_state(save_slot);
 
     audio_restart();
     cbm_frame_shift(view_y0[view]);         /* (after cbm_init: it forgets the frames' lines) */
@@ -969,6 +1026,20 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
     common_emu_enable_dwt_cycles();
     for (;;) {
         wdog_refresh();
+        {
+            /* a probe's save and load, between two frames as the menu's */
+            static uint32_t load_at;
+            uint32_t cmd = c64_state_probe;
+            if (cmd) {
+                c64_state_probe = 0;
+                if (cmd == 1 || cmd == 3) save_state(PROBE_STATE);
+                if (cmd == 2) load_state(PROBE_STATE);
+                if (cmd == 3) load_at = c64_frames + 250;
+            } else if (load_at && c64_frames >= load_at) {
+                load_at = 0;
+                load_state(PROBE_STATE);     /* (restores load_at as saved: 0) */
+            }
+        }
         common_emu_frame_loop();
         odroid_gamepad_state_t joy;
         odroid_input_read_gamepad(&joy);
