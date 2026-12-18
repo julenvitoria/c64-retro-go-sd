@@ -856,6 +856,11 @@ bool cbm_disk_insert(int drive, const char *path)
         return false;
     }
     drive_t *d = &s_drive[drive];
+#ifdef CBM_EJECT_BEFORE_LOAD
+    /* the disk there out (written back) before the new one is read: a
+     * console's heap does not hold two images at once */
+    cbm_disk_eject(drive);
+#endif
     if (d->disk == NULL) {
         d->disk = cbm_calloc(1, sizeof(gcr_disk_t));
     }

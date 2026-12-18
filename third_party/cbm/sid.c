@@ -19,7 +19,11 @@
 #include "cbm_internal.h"
 
 #define CYCLES_PER_SAMPLE   32
+#ifdef CBM_SID_EVENTS
+#define EVENT_QUEUE         CBM_SID_EVENTS  /* power of two: a renderer that drains it every frame */
+#else
 #define EVENT_QUEUE         8192            /* power of two */
+#endif
 
 /* ---- One voice: shared by the emulation side (voice 3) and the render side ---- */
 
@@ -385,6 +389,14 @@ void sid_get_state(cbm_chips_t *c)
     }
     c->sound = sid.enabled;
 }
+
+#ifdef CBM_SID_EVENTS
+/* the sound on and no queue: every write to the SID would be dropped */
+bool sid_ready(void)
+{
+    return !sid.enabled || sid.queue != NULL;
+}
+#endif
 
 void sid_init(void)
 {

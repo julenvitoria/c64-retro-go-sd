@@ -139,6 +139,9 @@ void vdc_get_state(cbm_chips_t *chips);
 /* ---- sid.c ---- */
 
 void sid_init(void);
+#ifdef CBM_SID_EVENTS
+bool sid_ready(void);
+#endif
 void sid_reset(void);
 uint8_t sid_read(uint8_t reg);
 void sid_write(uint8_t reg, uint8_t v);

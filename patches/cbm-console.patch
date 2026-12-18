@@ -171,7 +171,7 @@ index 4df2eff..e3b5481 100644
      c.path[0] = 0;
      c.info[0] = 0;
 diff --git a/third_party/cbm/cbm.c b/third_party/cbm/cbm.c
-index f9732e5..14353aa 100644
+index f9732e5..a91a692 100644
 --- a/third_party/cbm/cbm.c
 +++ b/third_party/cbm/cbm.c
 @@ -144,6 +144,10 @@ uint8_t cbm_peek(uint16_t address)
@@ -207,15 +207,15 @@ index f9732e5..14353aa 100644
 +#ifdef CBM_TAPE
 +    update_events();                    /* the motor may have started */
 +#endif
-+}
-+
+ }
+ 
 +#ifdef CBM_TAPE
 +void cbm_tape_changed(void)
 +{
 +    port_changed();
- }
++}
 +#endif
- 
++
  /* ---- I/O ---- */
  
  static void update_events(void)
@@ -229,7 +229,19 @@ index f9732e5..14353aa 100644
      m6502_lower_until(&cbm.cpu, cbm_cpu_time(s_next_event));   /* the CPU stops there (from an I/O access) */
  }
  
-@@ -603,6 +630,9 @@ void CBM_HOT cbm_run_frame(void)
+@@ -565,6 +592,11 @@ bool cbm_init(const cbm_config_t *config)
+     vic_color = cbm.color_ram;
+     vic_init();
+     sid_init();
++#ifdef CBM_SID_EVENTS
++    if (!sid_ready()) {
++        return false;
++    }
++#endif
+     if (config->model == CBM_MODEL_C128) {
+         c128_init();
+         vdc_init();
+@@ -603,6 +635,9 @@ void CBM_HOT cbm_run_frame(void)
          uint64_t end = cbm.line_start + CBM_LINE_CYCLES;
          while (cbm.clock < end) {
              if (cbm.clock >= s_next_event) {
@@ -239,7 +251,7 @@ index f9732e5..14353aa 100644
                  cia_update(&cbm.cia1);
                  cia_update(&cbm.cia2);
                  update_events();
-@@ -624,6 +654,9 @@ void CBM_HOT cbm_run_frame(void)
+@@ -624,6 +659,9 @@ void CBM_HOT cbm_run_frame(void)
                  /* an interrupt by the instruction's last cycle but one
                   * comes after it, not after the next one
                   */
@@ -249,7 +261,7 @@ index f9732e5..14353aa 100644
                  cia_update_to(&cbm.cia1, poll);
                  cia_update_to(&cbm.cia2, poll);
                  update_events();
-@@ -725,8 +758,8 @@ cbm_model_t cbm_model(void)
+@@ -725,8 +763,8 @@ cbm_model_t cbm_model(void)
  void cbm_screen_mode(int *width, int *height)
  {
      bool vdc = showing_vdc();
@@ -260,7 +272,7 @@ index f9732e5..14353aa 100644
  }
  
  void cbm_render_line_rgb565(int y, uint16_t *dst)
-@@ -735,8 +768,8 @@ void cbm_render_line_rgb565(int y, uint16_t *dst)
+@@ -735,8 +773,8 @@ void cbm_render_line_rgb565(int y, uint16_t *dst)
          if (y >= 0 && y < CBM_VDC_HEIGHT) {
              memcpy(dst, cbm.cfg.vdc_frame + y * CBM_VDC_WIDTH, CBM_VDC_WIDTH * sizeof(uint16_t));
          }
@@ -272,7 +284,7 @@ index f9732e5..14353aa 100644
  }
  
 diff --git a/third_party/cbm/cbm_internal.h b/third_party/cbm/cbm_internal.h
-index 043cd7a..c4cdd8f 100644
+index 043cd7a..20ad69d 100644
 --- a/third_party/cbm/cbm_internal.h
 +++ b/third_party/cbm/cbm_internal.h
 @@ -96,6 +96,9 @@ void cia_update(cia_t *cia);            /* timers up to *now */
@@ -285,7 +297,17 @@ index 043cd7a..c4cdd8f 100644
  uint8_t cia_port_value(cia_t *cia, int port);   /* what the pins read */
  
  /* ---- vic.c: VIC-II (6569 PAL) ---- */
-@@ -187,6 +190,16 @@ const uint8_t *cart_roml(void);         /* 8 KB at $8000 (NULL: none) */
+@@ -136,6 +139,9 @@ void vdc_get_state(cbm_chips_t *chips);
+ /* ---- sid.c ---- */
+ 
+ void sid_init(void);
++#ifdef CBM_SID_EVENTS
++bool sid_ready(void);
++#endif
+ void sid_reset(void);
+ uint8_t sid_read(uint8_t reg);
+ void sid_write(uint8_t reg, uint8_t v);
+@@ -187,6 +193,16 @@ const uint8_t *cart_roml(void);         /* 8 KB at $8000 (NULL: none) */
  const uint8_t *cart_romh(void);         /* 8 KB at $A000 or $E000 */
  void cart_reset(void);
  
@@ -323,7 +345,7 @@ index 946e2f0..3e29637 100644
  {
      cia_update(c);
 diff --git a/third_party/cbm/drive.c b/third_party/cbm/drive.c
-index c6ee956..8908ef2 100644
+index c6ee956..b976a40 100644
 --- a/third_party/cbm/drive.c
 +++ b/third_party/cbm/drive.c
 @@ -487,7 +487,11 @@ static void disk_bytes(drive_t *d)
@@ -338,6 +360,18 @@ index c6ee956..8908ef2 100644
      uint16_t len = d->inserted ? d->disk->len[ht] : 0;
      bool writing = !via_cb2(&d->via2);
      while (d->next_byte <= d->cpu.cycles) {
+@@ -852,6 +856,11 @@ bool cbm_disk_insert(int drive, const char *path)
+         return false;
+     }
+     drive_t *d = &s_drive[drive];
++#ifdef CBM_EJECT_BEFORE_LOAD
++    /* the disk there out (written back) before the new one is read: a
++     * console's heap does not hold two images at once */
++    cbm_disk_eject(drive);
++#endif
+     if (d->disk == NULL) {
+         d->disk = cbm_calloc(1, sizeof(gcr_disk_t));
+     }
 diff --git a/third_party/cbm/gcr.c b/third_party/cbm/gcr.c
 index bea190a..e8b2a6c 100644
 --- a/third_party/cbm/gcr.c
@@ -792,6 +826,37 @@ index 59be045..2e01875 100644
  /* ---- Programs (.PRG, .T64): into memory as LOAD would put them, then
   * RUN (typed) for BASIC programs. Not while cbm_run_frame() runs.
   */
+diff --git a/third_party/cbm/sid.c b/third_party/cbm/sid.c
+index 04d70d2..bc68118 100644
+--- a/third_party/cbm/sid.c
++++ b/third_party/cbm/sid.c
+@@ -19,7 +19,11 @@
+ #include "cbm_internal.h"
+ 
+ #define CYCLES_PER_SAMPLE   32
++#ifdef CBM_SID_EVENTS
++#define EVENT_QUEUE         CBM_SID_EVENTS  /* power of two: a renderer that drains it every frame */
++#else
+ #define EVENT_QUEUE         8192            /* power of two */
++#endif
+ 
+ /* ---- One voice: shared by the emulation side (voice 3) and the render side ---- */
+ 
+@@ -386,6 +390,14 @@ void sid_get_state(cbm_chips_t *c)
+     c->sound = sid.enabled;
+ }
+ 
++#ifdef CBM_SID_EVENTS
++/* the sound on and no queue: every write to the SID would be dropped */
++bool sid_ready(void)
++{
++    return !sid.enabled || sid.queue != NULL;
++}
++#endif
++
+ void sid_init(void)
+ {
+     if (sid.enabled && sid.queue == NULL) {
 diff --git a/third_party/cbm/vic.c b/third_party/cbm/vic.c
 index b9c7426..f48ef39 100644
 --- a/third_party/cbm/vic.c

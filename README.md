@@ -98,11 +98,12 @@ The joystick port and the screen are kept for each game, in
 
 - **Picture:** the 320 x 200 screen and 40 lines of border (20 above
   and 20 below, or as the pause menu's *Screen* puts them), 320 x 240, one
-  to one. The side borders are left out. The panel is switched to 50 Hz,
-  the C64's own rate, so scrolling is smooth and a frame has its whole
-  20 ms.
-- **Sound:** the SID at 31200 Hz.
-- **Speed:** a PAL C64, 50 frames a second.
+  to one. The side borders are left out. The panel is switched to
+  50.125 Hz, the PAL C64's own rate, so scrolling is smooth and a frame
+  has its whole 20 ms.
+- **Sound:** the SID at 31200 Hz, at its own pitch: the resampler follows
+  the sound's clock against the panel's.
+- **Speed:** a PAL C64, 50.125 frames a second.
 - **Not yet:** saving to tape, save states, the C128.
 
 ## Building

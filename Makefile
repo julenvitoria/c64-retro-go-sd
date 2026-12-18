@@ -28,7 +28,7 @@ SRC := $(wildcard $(CBM)/*.c) $(CBM)/host/host_main.c src/tape.c \
        $(EMU)/emudbg/emudbg.c $(EMU)/emudbg/emudbg_posix.c $(EMU)/diskspace/cbm.c
 
 DEFS := -DZ80_HOST_HOOK -DM6502_HOST_HOOK -DCONFIG_Z80_TIMING_TSTATES=1 -DCONFIG_Z80_READ_SPECIAL=1
-DEFS += $(if $(filter 1,$(CROP)),-DCBM_FRAME_CROP -DCBM_CART_IN_PLACE -DCBM_LAZY_GCR -DCBM_TAPE)
+DEFS += $(if $(filter 1,$(CROP)),-DCBM_FRAME_CROP -DCBM_CART_IN_PLACE -DCBM_LAZY_GCR -DCBM_TAPE -DCBM_SID_EVENTS=2048 -DCBM_EJECT_BEFORE_LOAD)
 INC := -I$(CBM)/include -I$(CBM) -I$(EMU)/z80/include -I$(EMU)/m6502/include -I$(EMU)/emudbg/include \
        -I$(EMU)/diskspace/include
 

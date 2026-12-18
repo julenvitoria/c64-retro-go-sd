@@ -55,6 +55,13 @@ patches/cbm-console.patch:
 - CBM_NO_HOST_DIAG: vic.c's host diagnostics (CBM_VIC_DIAG, a getenv and
   counters on every line and register write) left out of a build that is
   neither the ESP32's nor the PC runner's.
+- CBM_SID_EVENTS=N: the SID's event queue N writes long instead of 8192
+  (128 KB; the console drains it every frame: 2048, 32 KB), and cbm_init()
+  failing when the sound is on and the queue could not be had -- it ran
+  on, every write to the SID dropped, silent.
+- CBM_EJECT_BEFORE_LOAD: cbm_disk_insert() takes the disk there out
+  (written back) before it reads the new one, which upstream does after:
+  a console's heap does not hold two images at once (a D71 is 349,696 B).
 """
 import argparse
 import os

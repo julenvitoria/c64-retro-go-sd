@@ -101,10 +101,11 @@ El puerto de joystick y la pantalla se guardan para cada juego, en
 - **Imagen:** la pantalla de 320 x 200 y 40 líneas de borde (20 arriba y
   20 abajo, o como las ponga *Screen* en el menú de pausa), 320 x 240,
   píxel a píxel. Los bordes laterales quedan fuera. La pantalla de la
-  consola se pone a 50 Hz, el ritmo del propio C64, así que el scroll va
-  suave y cada fotograma tiene sus 20 ms enteros.
-- **Sonido:** el SID a 31200 Hz.
-- **Velocidad:** un C64 PAL, 50 fotogramas por segundo.
+  consola se pone a 50,125 Hz, el ritmo del propio C64 PAL, así que el
+  scroll va suave y cada fotograma tiene sus 20 ms enteros.
+- **Sonido:** el SID a 31200 Hz y en su tono: el remuestreo sigue el reloj
+  del sonido frente al de la pantalla.
+- **Velocidad:** un C64 PAL, 50,125 fotogramas por segundo.
 - **Aún no:** grabar en cinta, partidas guardadas de retro-go, el C128.
 
 ## Compilar

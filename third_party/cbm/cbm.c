@@ -592,6 +592,11 @@ bool cbm_init(const cbm_config_t *config)
     vic_color = cbm.color_ram;
     vic_init();
     sid_init();
+#ifdef CBM_SID_EVENTS
+    if (!sid_ready()) {
+        return false;
+    }
+#endif
     if (config->model == CBM_MODEL_C128) {
         c128_init();
         vdc_init();

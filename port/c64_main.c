@@ -15,9 +15,10 @@
    Whatever else draws into a buffer (the pause menu, the volume bar) makes
    it forget them (cbm_frame_forget).
    Sound: the SID at 30789 Hz (32 cycles a sample), resampled to 31200 Hz,
-   the firmware's nearest rate, into a ring its DMA interrupt plays from; the
-   loop waits while three frames of sound are queued, which paces it at the
-   PAL C64's 50.125 frames a second.
+   the firmware's nearest rate, into a ring its DMA interrupt plays from.
+   The panel refreshes at the PAL C64's 50.125 Hz and each frame waits for
+   its swap, which paces the loop at the C64's own rate; the resampler's
+   stretch follows the ring.
    Disks the game writes to are written back to the card when the drive has
    been quiet for a few seconds, and on leaving. */
 #include <stdint.h>
@@ -68,6 +69,9 @@ volatile uint32_t c64_fast_frames;              /* frames run beyond the shown o
 enum { ST_ENTRY = 1, ST_HEAP, ST_ROMS, ST_INIT, ST_LOADED, ST_RUNNING, ST_FAILED = 0xDEAD };
 
 static void fail(const char *what, const char *detail);
+uint32_t get_SystemCoreClock(void);         /* the firmware's (gw_core_bridge) */
+static void dma_watch(uint32_t before);
+static void sound_at_vblank(void);
 
 /* ------------------------------------------------------------------- video */
 
@@ -94,7 +98,9 @@ static void wait_swap(void)
     while (lcd_is_swap_pending()) {
         wdog_refresh();
         if (HAL_GetTick() - t0 >= 100) break;
+        uint32_t d = dma_counter;
         cpumon_sleep();
+        dma_watch(d);
     }
 }
 
@@ -103,6 +109,7 @@ static void wait_swap(void)
 static void frame_begin(void)
 {
     wait_swap();
+    sound_at_vblank();
     uint16_t *fb = lcd_get_active_buffer();
     int s = slot_of(fb);
     if (forget[s]) {
@@ -149,24 +156,114 @@ static void *screenshot(void)
 /* ------------------------------------------------------------------- sound */
 
 #define RING 4096                           /* samples, a power of two: 131 ms */
-#define QUEUE 3                             /* frames of sound queued at most */
+#define DMA_HALF (FRAME_SAMPLES / 2)        /* samples a DMA interrupt takes: 10 ms */
 static int16_t ring[RING];
 static volatile uint16_t ring_head, ring_tail;
 static uint32_t snd_edges;
 static uint16_t snd_tail;
+static int snd_level;                       /* ring_level() at the last vblank */
+volatile int32_t c64_snd_level;             /* (for a probe) the same */
 
 static int ring_fill(void) { return (ring_head - ring_tail) & (RING - 1); }
+
+/* The DMA's interrupt takes a half (DMA_HALF samples) from the ring at a
+   time, so the ring's fill drops a whole half at each. Read at the same
+   point of every frame, it then also says where that point fell between two
+   interrupts: a sawtooth a half high, which the panel's refresh and the
+   sound's slowly slide through, and which the pitch control followed (the
+   console's: stuck at its 2 % from that). The interrupt is what wakes the
+   loop's waits from their WFI, so it is timed there to some microseconds;
+   from the last one timed and the cycles between two, the part of the half
+   playing that has gone is known, and the fill less that part is smooth. */
+static uint32_t edge_n, edge_t;             /* the last interrupt timed: its dma_counter, its DWT cycle */
+static uint32_t edge_p;                     /* DWT cycles from one interrupt to the next */
+static bool edge_seen;
+volatile uint32_t c64_edge_p;               /* (for a probe) the same */
+
+static void dma_watch(uint32_t before)      /* after a sleep begun at dma_counter == before */
+{
+    uint32_t d = dma_counter;
+    if (d != before + 1) return;            /* none in the sleep, or more than one */
+    uint32_t t = common_emu_get_dwt_cycles();
+    if (edge_seen && d - edge_n <= 64) {
+        uint32_t p = (t - edge_t) / (d - edge_n);
+        uint32_t nominal = get_SystemCoreClock() / (SAMPLE_RATE / DMA_HALF);
+        if (p > nominal - nominal / 32 && p < nominal + nominal / 32)
+            edge_p = edge_p ? (uint32_t)((int32_t)edge_p + (int32_t)(p - edge_p) / 8) : p;
+    }
+    edge_n = d;
+    edge_t = t;
+    edge_seen = true;
+    c64_edge_p = edge_p;
+}
+
+/* the samples queued less the part of the half playing that has gone: 0
+   is the moment the DMA would find the ring short */
+static int ring_level(void)
+{
+    uint32_t d, t;
+    int fill;
+    do {
+        d = dma_counter;
+        fill = ring_fill();
+        t = common_emu_get_dwt_cycles();
+    } while (d != dma_counter);
+    if (!edge_seen || !edge_p || d - edge_n > 200) return fill - DMA_HALF / 2;
+    int32_t s = (int32_t)(t - edge_t - (d - edge_n) * edge_p);
+    if (s < 0) s = 0;
+    if ((uint32_t)s > edge_p) s = (int32_t)edge_p;
+    return fill - (int)((uint64_t)(uint32_t)s * DMA_HALF / edge_p);
+}
+
+/* The SID's samples (30789 a second, 614.25 a C64 frame) at the firmware's
+   31200 -- 31,176 as the SAI's clock comes out -- each output sample
+   interpolated between the two input samples around it. The panel
+   refreshes at the PAL C64's 50.125 Hz and the frame's swap waits for it,
+   so the loop runs at the C64's own rate and a frame's 614.25 samples are
+   stretched to what the DMA plays in a refresh, about 622; the stretch is
+   nudged by how full the ring is at the vblank (ring_level(): RS_TARGET
+   wanted, a frame's worth off is 1 %), and by that error summed, which
+   finds whatever constant difference the two clocks have (it starts where
+   the console's settles: RS_ADJ0), at most 2 %. At RS_TARGET the DMA
+   still has its samples after a frame whose emulation takes the whole
+   20 ms; then the ring holds about 55 ms.
+   rs_pos is 16.16: how far the next output sample is past the previous
+   input sample; the step the input samples an output sample moves on. */
+#define RS_STEP     64512                   /* 614.25 / 624 in 16.16 */
+#define RS_TARGET   (FRAME_SAMPLES + FRAME_SAMPLES / 4)
+#define RS_KP       100                     /* the error: a frame's worth, 1 % */
+#define RS_KI       1000                    /* the error summed */
+#define RS_ADJ_MAX  (RS_STEP / 50)          /* 2 % */
+#define RS_ADJ0     (-210)                  /* 50.125 frames a second, 31,176 samples */
+static int16_t rs_prev;
+static uint32_t rs_pos;
+static int32_t rs_acc = RS_ADJ0 * RS_KI;
+volatile int32_t c64_rs_adjust;             /* (for a probe) the last frame's nudge */
+volatile uint32_t c64_snd_peak;             /* (for a probe) the loudest SID sample of the last 64 frames */
+volatile uint32_t c64_snd_reprimed;         /* (for a probe) the times the ring ran dry and was refilled */
+
+static void sound_at_vblank(void)
+{
+    snd_level = ring_level();
+    c64_snd_level = snd_level;
+}
 
 static void audio_restart(void)
 {
     common_emu_state.frame_time_10us = (int16_t)(100000 / FRAME_HZ);
     audio_stop_playing();
     audio_clear_buffers();
-    audio_start_playing((uint16_t)FRAME_SAMPLES);
+    audio_start_playing((uint16_t)DMA_HALF);
+    /* the ring starts at the level wanted, in silence */
+    uint16_t t = ring_tail;
+    for (int i = 0; i < RS_TARGET + DMA_HALF / 2; i++) ring[(t + i) & (RING - 1)] = 0;
+    ring_head = (uint16_t)((t + RS_TARGET + DMA_HALF / 2) & (RING - 1));
     pcm_attach(ring, RING, &ring_head, &ring_tail);
     pcm_audio_enable(1);
     snd_edges = dma_counter;
     snd_tail = ring_tail;
+    edge_seen = false;                      /* the halves begin anew */
+    snd_level = RS_TARGET;
 }
 
 static void audio_release(void)
@@ -174,29 +271,6 @@ static void audio_release(void)
     pcm_audio_enable(0);
     audio_stop_playing();
 }
-
-/* The SID's samples (30789 a second, 614.25 a C64 frame) at the firmware's
-   31200, each output sample interpolated between the two input samples
-   around it. The panel refreshes 50 times a second and the frame's swap
-   waits for it, so the loop runs at the panel's 50.0, not the PAL C64's
-   50.125: a frame's 614.25 samples are made 624 -- 31200 a second at 50
-   frames, the C64 0.25 % slower, the pitch 4 cents lower -- and that is
-   nudged by how full the ring is (two frames wanted), so that the panel's
-   clock and the sound's, which are not the same, never drift the ring
-   empty or full: by the error (0.5 % at a whole target's worth) and by
-   the error summed (as much after 50 frames of it), which finds whatever
-   constant difference there is (gwemu's panel came out at 49.7 a second),
-   at most 2 %.
-   rs_pos is 16.16: how far the next output sample is past the previous
-   input sample; rs_step the input samples an output sample moves on. */
-#define RS_STEP     64512                   /* 614.25 / 624 in 16.16 */
-#define RS_TARGET   (2 * FRAME_SAMPLES)
-#define RS_ACC_MAX  (RS_TARGET * 200)       /* the summed error's share at most 2 % */
-static int16_t rs_prev;
-static uint32_t rs_pos;
-static int32_t rs_acc;
-volatile int32_t c64_rs_adjust;             /* (for a probe) the last frame's nudge */
-volatile uint32_t c64_snd_peak;             /* (for a probe) the loudest SID sample of the last 64 frames */
 
 static void audio_submit(void)
 {
@@ -213,9 +287,9 @@ static void audio_submit(void)
     {
         uint32_t e = dma_counter;
         uint16_t tl = ring_tail;
-        int due = (int)(e - snd_edges) * FRAME_SAMPLES;
+        int due = (int)(e - snd_edges) * DMA_HALF;
         int took = (tl - snd_tail) & (RING - 1);
-        if (due > took && !muted && c64_frames > 8 && (int)(e - snd_edges) <= QUEUE + 4)
+        if (due > took && !muted && c64_frames > 8 && (int)(e - snd_edges) <= 14)
             c64_snd_under += (uint32_t)(due - took);
         snd_edges = e;
         snd_tail = tl;
@@ -226,16 +300,28 @@ static void audio_submit(void)
         c64_snd_peak = snd_peak;
         snd_peak = 0;
     }
-    int err = RS_TARGET - ring_fill();
+    uint16_t h = ring_head;
+    int err = RS_TARGET - snd_level;
+    if (snd_level < -DMA_HALF) {
+        /* more than a half short at the vblank: the ring ran dry (the loop
+           stood still -- the pause menu, a disk written back), the gap is
+           there already. Silence up to the level wanted, rather than the
+           pitch raised its 2 % for seconds while the ring fills again */
+        for (int i = 0; i < err && ((h + 1) & (RING - 1)) != ring_tail; i++) {
+            ring[h] = 0;
+            h = (uint16_t)((h + 1) & (RING - 1));
+        }
+        err = 0;
+        c64_snd_reprimed++;
+    }
     rs_acc += err;
-    if (rs_acc > RS_ACC_MAX) rs_acc = RS_ACC_MAX;
-    if (rs_acc < -RS_ACC_MAX) rs_acc = -RS_ACC_MAX;
-    int adjust = (int)(((int64_t)err * 50 + rs_acc) * RS_STEP / ((int64_t)RS_TARGET * 200 * 50));
-    if (adjust > RS_STEP / 50) adjust = RS_STEP / 50;
-    if (adjust < -RS_STEP / 50) adjust = -RS_STEP / 50;
+    if (rs_acc > RS_ADJ_MAX * RS_KI) rs_acc = RS_ADJ_MAX * RS_KI;
+    if (rs_acc < -RS_ADJ_MAX * RS_KI) rs_acc = -RS_ADJ_MAX * RS_KI;
+    int adjust = err * RS_STEP / (FRAME_SAMPLES * RS_KP) + rs_acc / RS_KI;
+    if (adjust > RS_ADJ_MAX) adjust = RS_ADJ_MAX;
+    if (adjust < -RS_ADJ_MAX) adjust = -RS_ADJ_MAX;
     c64_rs_adjust = adjust;
     uint32_t step = (uint32_t)(RS_STEP - adjust);   /* a ring running low: shorter steps, more samples */
-    uint16_t h = ring_head;
     int n;
     while ((n = cbm_audio_render(in, 256)) > 0) {
         for (int k = 0; k < n; k++) {
@@ -256,13 +342,15 @@ static void audio_submit(void)
     ring_head = h;
 }
 
-/* the frame's pacing: no more than QUEUE frames of sound queued; a DMA that
-   stands still 200 ms is started again (gmrunner's lesson: the wait must not
-   be endless, or the watchdog resets the console) */
+/* the frame's pacing is the panel's (frame_begin waits for the swap): this
+   only stops a loop that ran ahead of the sound -- two frames' worth over
+   the level wanted, which the control never comes near. A DMA that stands
+   still 200 ms is started again (gmrunner's lesson: the wait must not be
+   endless, or the watchdog resets the console) */
 static void audio_pace(void)
 {
     uint32_t t0 = HAL_GetTick();
-    while (ring_fill() > (QUEUE - 1) * FRAME_SAMPLES) {
+    while (ring_level() > RS_TARGET + 2 * FRAME_SAMPLES) {
         uint32_t d = dma_counter;
         while (dma_counter == d) {
             wdog_refresh();
@@ -273,6 +361,7 @@ static void audio_pace(void)
             }
             cpumon_sleep();
         }
+        dma_watch(d);
     }
 }
 
@@ -376,7 +465,13 @@ static void cfg_paths(const char *rom)
     const char *base = strrchr(rom, '/');
     base = base ? base + 1 : rom;
     char stem[96];
-    snprintf(stem, sizeof stem, "%.95s", base);
+    size_t n = strlen(base);
+    if (n > sizeof stem - 1) {
+        n = sizeof stem - 1;
+        while (n > 0 && ((unsigned char)base[n] & 0xC0) == 0x80) n--;   /* not inside a UTF-8 character */
+    }
+    memcpy(stem, base, n);
+    stem[n] = 0;
     char *dot = strrchr(stem, '.');
     if (dot) *dot = 0;
     odroid_sdcard_mkdir("/data");
@@ -737,11 +832,14 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
     odroid_system_init(APP_ID, SAMPLE_RATE);
     odroid_system_emu_init(&no_state, &no_state, &screenshot, &core_shutdown, &sleep_wake, NULL, NULL);
     lcd_clear_buffers();
-    /* a PAL C64's 50 frames a second on a panel refreshed 50 times a second:
-       a frame has the whole 20 ms before its swap waits a refresh (at 60 Hz
+    /* a PAL C64's 50.125 frames a second on a panel refreshed as often: a
+       frame has the whole 20 ms before its swap waits a refresh (at 60 Hz
        one over 16.7 ms waited two, 30 frames a second, the sound in pieces),
-       and no 50-on-60 judder */
+       and no 50-on-60 judder. The firmware takes millihertz since 42899458
+       (PLL3's fractional divider; the ABI this core needs is later); its
+       plain 50 is 49.70 */
     lcd_set_refresh_rate(50);
+    lcd_set_refresh_rate(50125);
     heap_setup();
     c64_stage = ST_HEAP;
 
