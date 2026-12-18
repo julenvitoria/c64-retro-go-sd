@@ -63,6 +63,7 @@
 /* Read by a probe (probe.py --watch): how far start-up got, frames run */
 volatile uint32_t c64_stage, c64_frames;
 volatile uint32_t c64_states_loaded;            /* (for a probe) save states loaded */
+volatile uint32_t c64_state_ms_save, c64_state_ms_load; /* (for a probe) the last save's and load's ms */
 volatile uint32_t c64_state_probe;              /* (a probe writes it) 1: save, 2: load, 3: save and load 250 frames on */
 #define PROBE_STATE "/data/c64/probe.sav"
 volatile uint32_t c64_heap_size, c64_heap_used, c64_heap_peak;
@@ -845,7 +846,9 @@ static bool save_state(const char *path)
     c64_state_ext_t x;
     state_ext(&x);
     audio_release();
+    uint32_t t0 = HAL_GetTick();
     bool ok = c64_state_save(path, &x);
+    c64_state_ms_save = HAL_GetTick() - t0;
     audio_restart();
     return ok;
 }
@@ -855,6 +858,7 @@ static bool load_state(const char *path)
     if (!states || (c64_stage != ST_RUNNING && c64_stage != ST_LOADED)) return false;
     c64_state_ext_t x;
     state_ext(&x);
+    uint32_t t0 = HAL_GetTick();
     int r = c64_state_check(path, &x);
     if (r != C64_STATE_OK) {
         static const char *why[] = {"", "none", "damaged", "of another core build", "of another game"};
@@ -868,6 +872,7 @@ static bool load_state(const char *path)
     game_path = game_now;
     for (int i = 0; i < CBM_FRAME_SLOTS; i++) forget[i] = true;
     c64_states_loaded++;
+    c64_state_ms_load = HAL_GetTick() - t0;
     if (!ok) fail("save state", "read failed half way");
     audio_restart();
     return true;
