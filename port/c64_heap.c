@@ -30,6 +30,7 @@ static size_t heap_size, heap_used, heap_peak;
 static int nregions;
 static void *region_base[MAX_REGIONS];      /* where each region is (save states: c64_state.c) */
 static size_t region_size[MAX_REGIONS];
+static pool_t region_pool[MAX_REGIONS];
 /* for a probe: allocations refused, and the size of the last one */
 volatile uint32_t c64_heap_fails, c64_heap_fail_size;
 
@@ -48,6 +49,7 @@ bool c64_heap_init(void *mem, size_t size)
     nregions = heap ? 1 : 0;
     region_base[0] = mem;
     region_size[0] = heap ? size : 0;
+    if (heap) region_pool[0] = tlsf_get_pool(heap);
     return heap != NULL;
 }
 
@@ -64,7 +66,9 @@ static void count(void *p, int sign)
 bool c64_heap_add(void *mem, size_t size)
 {
     if (!heap || !mem || size < 4096 || nregions == MAX_REGIONS) return false;
-    if (!tlsf_add_pool(heap, mem, size)) return false;
+    pool_t pl = tlsf_add_pool(heap, mem, size);
+    if (!pl) return false;
+    region_pool[nregions] = pl;
     region_base[nregions] = mem;
     region_size[nregions] = size;
     nregions++;
@@ -112,6 +116,30 @@ void *realloc(void *p, size_t n)
     heap_used -= old;
     count(q, 1);
     return q;
+}
+
+/* The insides of region k's free blocks, as [start, end) address pairs in
+   ascending order, at most max: what a save state leaves out. A free block
+   keeps its size before its data, its two free-list links in the data's
+   first 8 bytes and, in its last 4, the next block's pointer back to it;
+   nothing reads the rest. Only holes of 256 bytes and more. */
+typedef struct { uint32_t *pairs; int n, max; } holes_t;
+
+static void hole_of(void *ptr, size_t size, int used, void *user)
+{
+    holes_t *h = user;
+    if (used || size < 8 + 256 + 4 || h->n == h->max) return;
+    h->pairs[2 * h->n] = (uint32_t)(uintptr_t)ptr + 8;
+    h->pairs[2 * h->n + 1] = (uint32_t)(uintptr_t)ptr + (uint32_t)size - 4;
+    h->n++;
+}
+
+int c64_heap_holes(int k, uint32_t *pairs, int max)
+{
+    if (k < 0 || k >= nregions) return 0;
+    holes_t h = {pairs, 0, max};
+    tlsf_walk_pool(region_pool[k], hole_of, &h);
+    return h.n;
 }
 
 int c64_heap_region(int k, void **base, size_t *size)

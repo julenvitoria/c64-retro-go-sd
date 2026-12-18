@@ -119,9 +119,9 @@ El puerto de joystick y la pantalla se guardan para cada juego, en
 - **Velocidad:** un C64 PAL, 50,125 fotogramas por segundo.
 - **Partidas guardadas:** guardar y cargar desde el menú de pausa, y
   *Reanudar* (la partida que se guarda al apagar la consola). Una partida es
-  la memoria del núcleo tal cual (unos 650 KB), así que solo carga en la
-  misma compilación del núcleo y el mismo juego: un núcleo nuevo no carga las
-  partidas de uno anterior.
+  la memoria del núcleo tal cual, menos el espacio libre de su montón (160 a
+  380 KB), así que solo carga en la misma compilación del núcleo y el mismo
+  juego: un núcleo nuevo no carga las partidas de uno anterior.
 - **Aún no:** grabar en cinta, el C128.
 
 ## Compilar

@@ -12,9 +12,14 @@
    buffers, the sound ring); those into the flash (a tape or a cartridge
    where the firmware maps it) are the caller's to check, in the header.
 
-   The file: the header, the regions one after another, a CRC32 of all that
-   precedes it. A load reads it twice, once for that CRC and then into
-   memory: a truncated or damaged file must not overwrite a running machine.
+   The file: the header; then each region (the variables, then the heap's)
+   as its holes -- the insides of the heap's free blocks, which nothing
+   reads (c64_heap_holes): a count and [start, end) offsets -- and its bytes
+   but those; then a CRC32 of all that precedes it. A cartridge game uses a
+   fifth of the heap: its state is ~160 KB, not 650, and written in a
+   quarter of the time. A load reads the file twice, once for the CRC and
+   then into memory (the holes left as they are, free memory): a truncated
+   or damaged file must not overwrite a running machine.
    The watchdog (~240 ms) is refreshed every 16 KB. Nothing else may write
    these regions meanwhile: the caller stops the sound's DMA first, which
    reads the ring and writes its tail. */
@@ -36,8 +41,9 @@ extern char __ITCM_CORE_START__[] __attribute__((weak));
 extern char __CORE_ITCM_CODE_END__[] __attribute__((weak));
 
 #define STATE_MAGIC   "C64STATE"
-#define STATE_VERSION 1
+#define STATE_VERSION 2
 #define MAX_PARTS     5
+#define MAX_HOLES     256               /* a region's holes listed at most (the rest are saved) */
 #define STEP          (16 * 1024)
 
 typedef struct {
@@ -68,6 +74,7 @@ static uint32_t crc32_add(uint32_t c, const void *p, size_t n)
 }
 
 static uint32_t code_crc;
+static uint32_t holes[2 * MAX_HOLES];       /* a region's holes ([start, end), offsets in the file) */
 
 static uint32_t parts(void **base, size_t *size)
 {
@@ -130,12 +137,67 @@ bool c64_state_save(const char *path, const c64_state_ext_t *ext)
     if (!f) return false;
     uint32_t crc = 0;
     bool ok = put(f, &h, sizeof h, &crc);
-    for (uint32_t k = 0; ok && k < h.nparts; k++)
-        ok = put(f, (const void *)(uintptr_t)h.part[k].base, h.part[k].size, &crc);
+    for (uint32_t k = 0; ok && k < h.nparts; k++) {
+        uint32_t base = h.part[k].base, end = base + h.part[k].size, n = 0;
+        if (k > 0) {
+            /* the heap's regions, from 1: their holes as offsets */
+            n = (uint32_t)c64_heap_holes((int)k - 1, holes, MAX_HOLES);
+            for (uint32_t j = 0; j < 2 * n; j++) holes[j] -= base;
+        }
+        ok = put(f, &n, 4, &crc) && put(f, holes, 8 * n, &crc);
+        uint32_t pos = 0;
+        for (uint32_t j = 0; ok && j <= n; j++) {
+            uint32_t stop = j < n ? holes[2 * j] : end - base;
+            ok = put(f, (const void *)(uintptr_t)(base + pos), stop - pos, &crc);
+            if (j < n) pos = holes[2 * j + 1];
+        }
+    }
     ok = ok && fwrite(&crc, 1, 4, f) == 4;
     ok = (fclose(f) == 0) && ok;
     printf("c64: state %s %s\n", ok ? "saved to" : "NOT saved to", path);
     return ok;
+}
+
+/* the regions as the file has them: with apply, into memory; without, only
+   through the CRC. false: the file is not what a save wrote */
+static bool regions(FILE *f, const head_t *h, bool apply, uint32_t *crc)
+{
+    static uint8_t buf[2048];
+    for (uint32_t k = 0; k < h->nparts; k++) {
+        uint32_t base = h->part[k].base, size = h->part[k].size, n;
+        if (fread(&n, 1, 4, f) != 4 || n > MAX_HOLES || (k == 0 && n)) return false;
+        *crc = crc32_add(*crc, &n, 4);
+        /* (part 0, the variables, has no holes: holes[] is read after it) */
+        if (n && fread(holes, 8, n, f) != n) return false;
+        *crc = crc32_add(*crc, holes, 8 * n);
+        uint32_t pos = 0;
+        for (uint32_t j = 0; j <= n; j++) {
+            uint32_t stop = j < n ? holes[2 * j] : size;
+            if (stop < pos || stop > size) return false;
+            uint32_t left = stop - pos;
+            while (left) {
+                uint32_t m = left < STEP ? left : STEP;
+                if (apply) {
+                    if (fread((void *)(uintptr_t)(base + pos), 1, m, f) != m) return false;
+                } else {
+                    for (uint32_t r = 0; r < m; ) {
+                        uint32_t c = m - r < sizeof buf ? m - r : sizeof buf;
+                        if (fread(buf, 1, c, f) != c) return false;
+                        *crc = crc32_add(*crc, buf, c);
+                        r += c;
+                    }
+                }
+                pos += m;
+                left -= m;
+                wdog_refresh();
+            }
+            if (j < n) {
+                if (holes[2 * j + 1] < holes[2 * j] || holes[2 * j + 1] > size) return false;
+                pos = holes[2 * j + 1];
+            }
+        }
+    }
+    return true;
 }
 
 int c64_state_check(const char *path, const c64_state_ext_t *ext)
@@ -154,17 +216,9 @@ int c64_state_check(const char *path, const c64_state_ext_t *ext)
     }
     if (r == C64_STATE_OK) {
         /* the whole file's CRC, before anything is overwritten */
-        static uint8_t buf[2048];
-        uint32_t crc = crc32_add(0, &h, sizeof h), stored = 0, left = 0;
-        for (uint32_t k = 0; k < h.nparts; k++) left += h.part[k].size;
-        while (left) {
-            size_t k = left < sizeof buf ? left : sizeof buf;
-            if (fread(buf, 1, k, f) != k) { r = C64_STATE_DAMAGED; break; }
-            crc = crc32_add(crc, buf, k);
-            left -= k;
-            if ((left & (STEP - 1)) < k) wdog_refresh();
-        }
-        if (r == C64_STATE_OK && (fread(&stored, 1, 4, f) != 4 || stored != crc)) r = C64_STATE_DAMAGED;
+        uint32_t crc = crc32_add(0, &h, sizeof h), stored = 0;
+        if (!regions(f, &h, false, &crc) || fread(&stored, 1, 4, f) != 4 || stored != crc)
+            r = C64_STATE_DAMAGED;
     }
     fclose(f);
     return r;
@@ -176,18 +230,8 @@ bool c64_state_load(const char *path)
     FILE *f = fopen(path, "rb");
     if (!f) return false;
     head_t h;
-    bool ok = fread(&h, 1, sizeof h, f) == sizeof h;
-    for (uint32_t k = 0; ok && k < h.nparts; k++) {
-        uint8_t *p = (uint8_t *)(uintptr_t)h.part[k].base;
-        size_t n = h.part[k].size;
-        while (ok && n) {
-            size_t m = n < STEP ? n : STEP;
-            ok = fread(p, 1, m, f) == m;
-            p += m;
-            n -= m;
-            wdog_refresh();
-        }
-    }
+    uint32_t crc = 0;
+    bool ok = fread(&h, 1, sizeof h, f) == sizeof h && regions(f, &h, true, &crc);
     fclose(f);
     return ok;
 }

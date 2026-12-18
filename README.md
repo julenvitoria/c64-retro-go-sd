@@ -115,9 +115,10 @@ The joystick port and the screen are kept for each game, in
   the sound's clock against the panel's.
 - **Speed:** a PAL C64, 50.125 frames a second.
 - **Save states:** the pause menu's save and load, and *Resume* (the game
-  saved as the console powers off). A state is the core's memory as it is
-  (about 650 KB), so it loads only into the same core build and game: a new
-  core does not load the states of an older one.
+  saved as the console powers off). A state is the core's memory as it is,
+  but for its heap's free space (160-380 KB; on the console a cartridge
+  game's saves in under a second), so it loads only into the same core build
+  and game: a new core does not load the states of an older one.
 - **Not yet:** saving to tape, the C128.
 
 ## Building
