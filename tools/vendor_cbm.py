@@ -62,6 +62,13 @@ patches/cbm-console.patch:
 - M6502_SOFT_INLINE: the 6502 core's helpers plain `static inline`, not
   always_inline: GCC makes it 45 KB on the console instead of 177 (it
   fits the ITCM; the PC runner's screens are the same).
+- CBM_IEC_EXACT: the serial bus seen at the cycle of each access, in both
+  directions. The drive runs whole instructions and the last one can end
+  some cycles past the computer's read: the computer saw a write the drive
+  made after it (VIA 1 port B), and the drive saw the computer's changes
+  only between its instructions, not up to the cycle of its read. Each
+  side now sees what the other wrote before that cycle (a write seen from
+  the next one). Winter Games' fast loader lost 5.8 % of its bytes.
 - CBM_EJECT_BEFORE_LOAD: cbm_disk_insert() takes the disk there out
   (written back) before it reads the new one, which upstream does after:
   a console's heap does not hold two images at once (a D71 is 349,696 B).

@@ -56,6 +56,17 @@ typedef struct {
     uint32_t hist_pos;
     bool atn, clk, data;            /* from the computer, at this drive's time */
     uint8_t pb1;                    /* VIA 1 port B as it drives the bus */
+#ifdef CBM_IEC_EXACT
+    /* port B's last changes, with the drive cycle each was written at: the
+     * computer reads the bus as the drive drove it at the computer's own
+     * cycle, not as it is once caught up -- the drive runs whole
+     * instructions, and the last one can end some cycles past that */
+    struct {
+        uint64_t t;
+        uint8_t before, after;
+    } pb1_hist[4];
+    uint8_t pb1_head, pb1_count;
+#endif
     uint32_t reads, writes;
 #ifdef CBM_DRIVE_METRICS
     struct {
@@ -127,6 +138,9 @@ static void clock_start(drive_t *d)
     d->base_c = cbm_now();
     d->base_d = d->cpu.cycles = to_drive_rel(d->base_c);
     d->speed = 1;
+#ifdef CBM_IEC_EXACT
+    d->pb1_count = 0;               /* (times of the clock before) */
+#endif
 }
 
 /* A 1571 switches between 1 and 2 MHz: the clock goes on from now, the
@@ -161,6 +175,39 @@ static inline bool drive_clk_out(const drive_t *d)
 {
     return d->pb1 & 0x08;
 }
+
+#ifdef CBM_IEC_EXACT
+/* Port B as it drove the bus at drive cycle t: what was written before t
+ * (a write is seen from the next cycle on, as the computer's are by the
+ * drive) */
+static uint8_t pb1_at(const drive_t *d, uint64_t t)
+{
+    uint8_t pb = d->pb1;
+    for (int k = 0; k < d->pb1_count; k++) {
+        int i = (d->pb1_head - 1 - k) & 3;
+        if (d->pb1_hist[i].t < t) {
+            return d->pb1_hist[i].after;
+        }
+        pb = d->pb1_hist[i].before;
+    }
+    return pb;
+}
+
+static void pb1_set(drive_t *d, uint8_t pb)
+{
+    if (pb != d->pb1) {
+        int i = d->pb1_head & 3;
+        d->pb1_hist[i].t = d->cpu.cycles;
+        d->pb1_hist[i].before = d->pb1;
+        d->pb1_hist[i].after = pb;
+        d->pb1_head++;
+        if (d->pb1_count < 4) {
+            d->pb1_count++;
+        }
+    }
+    d->pb1 = pb;
+}
+#endif
 
 void iec_computer_out(bool atn, bool clk, bool data)
 {
@@ -199,11 +246,20 @@ void iec_fast_out(uint8_t byte)
 void iec_computer_in(bool *clk, bool *data)
 {
     bool c = s_clk, dt = s_data;
+#ifdef CBM_IEC_EXACT
+    uint64_t now = cbm_now();
+#endif
     for (int i = 0; i < CBM_DRIVES; i++) {
         const drive_t *d = &s_drive[i];
         if (d->present) {
+#ifdef CBM_IEC_EXACT
+            uint8_t pb = pb1_at(d, to_drive(d, now));
+            c |= (pb & 0x08) != 0;
+            dt |= (pb & 0x02) || (((pb >> 4) & 1) != s_atn);
+#else
             c |= drive_clk_out(d);
             dt |= drive_data_out(d, s_atn);
+#endif
         }
     }
     *clk = c;
@@ -213,15 +269,30 @@ void iec_computer_in(bool *clk, bool *data)
 /* The bus as drive d sees it at its time */
 static void drive_bus(const drive_t *d, bool *atn, bool *clk, bool *data)
 {
-    bool c = d->clk, dt = d->data;
+    bool a = d->atn, c = d->clk, dt = d->data;
+#ifdef CBM_IEC_EXACT
+    /* and the computer's changes before this cycle that the drive has not
+     * taken yet (it takes them between its instructions, follow_computer()),
+     * each from the drive cycle after the one it falls in
+     */
+    for (uint32_t p = d->hist_pos; p != s_hist_head && s_hist_head - p <= HISTORY; p++) {
+        const typeof(s_hist[0]) *h = &s_hist[p % HISTORY];
+        if (to_drive(d, h->t) >= d->cpu.cycles) {
+            break;
+        }
+        a = h->atn;
+        c = h->clk;
+        dt = h->data;
+    }
+#endif
     for (int i = 0; i < CBM_DRIVES; i++) {
         const drive_t *o = &s_drive[i];
         if (o->present) {
             c |= drive_clk_out(o);
-            dt |= drive_data_out(o, d->atn);
+            dt |= drive_data_out(o, a);
         }
     }
-    *atn = d->atn;
+    *atn = a;
     *clk = c;
     *data = dt;
 }
@@ -276,7 +347,11 @@ static void via1_out(via_t *v, int port)
 {
     drive_t *d = v->ctx;
     if (port == 1) {
+#ifdef CBM_IEC_EXACT
+        pb1_set(d, via_port_out(v, 1));
+#else
         d->pb1 = via_port_out(v, 1);
+#endif
     } else if (s_1571) {
         /* 1571: PA1 fast serial out, PA2 the side, PA5 2 MHz */
         uint8_t pa = via_port_out(v, 0);
