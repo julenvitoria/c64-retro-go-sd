@@ -755,10 +755,22 @@ static void disk_flush_when_quiet(bool now)
 }
 
 /* The keyboard's disk menu: the disk images in the game's own folder, for
-   games on more than one disk (only a disk game has the drive) */
+   games on more than one disk (only a disk game has the drive), in name
+   order -- a game's sides next to each other (in the folder's own order
+   the owner's card had Last Ninja's side B 15 disks after its side A) */
 #define DISKS_MAX 64
 static char (*disk_names)[64];
 static int disk_count, disk_now = -1;
+static char disk_now_name[64];              /* the disk in the drive; "": the game's own */
+
+static int disk_name_cmp(const void *a, const void *b)
+{
+    const unsigned char *x = a, *y = b;
+    for (;; x++, y++) {
+        int cx = *x >= 'A' && *x <= 'Z' ? *x + 32 : *x, cy = *y >= 'A' && *y <= 'Z' ? *y + 32 : *y;
+        if (cx != cy || !cx) return cx - cy;
+    }
+}
 
 static void game_dir(char *out, size_t n)
 {
@@ -777,16 +789,22 @@ int osk_disk_scan(void)
     DIR d;
     FILINFO fi;
     if (f_opendir(&d, dir) != FR_OK) return 0;
-    const char *cur = strrchr(game_path, '/');
-    cur = cur ? cur + 1 : game_path;
+    const char *cur = disk_now_name;
+    if (!cur[0]) {
+        cur = strrchr(game_path, '/');
+        cur = cur ? cur + 1 : game_path;
+    }
     while (disk_count < DISKS_MAX && f_readdir(&d, &fi) == FR_OK && fi.fname[0]) {
         if (fi.fattrib & AM_DIR) continue;
         if (kind_of(fi.fname) != KIND_DISK || strlen(fi.fname) >= sizeof *disk_names) continue;
         snprintf(disk_names[disk_count], sizeof *disk_names, "%s", fi.fname);
-        if (disk_now < 0 && !strcmp(fi.fname, cur)) disk_now = disk_count;
         disk_count++;
     }
     f_closedir(&d);
+    qsort(disk_names, disk_count, sizeof *disk_names, disk_name_cmp);
+    disk_now = -1;
+    for (int i = 0; i < disk_count; i++)
+        if (!strcmp(disk_names[i], cur)) disk_now = i;
     return disk_count;
 }
 
@@ -804,6 +822,7 @@ int osk_disk_insert(int i)
     snprintf(path + n, sizeof path - n, "/%s", disk_names[i]);
     if (!cbm_disk_insert(0, path)) return -1;
     disk_now = i;
+    snprintf(disk_now_name, sizeof disk_now_name, "%s", disk_names[i]);
     return 0;
 }
 
