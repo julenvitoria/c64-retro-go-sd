@@ -27,8 +27,8 @@ Follies, Turrican II.
 | itsmagic.d64 | asks "use the fastloader? (Y/N)" | waits for that key (on-screen keyboard) |
 | last-ninja-a.d64 | title, then the protection fails | needs the original's .g64 |
 | winter-games.d64 | asks "PAL/NTSC fastload (Y/N)" | Y (typed on the on-screen keyboard): its fast loader, then the ceremony at 50 f/s with no sound gap; N works too |
-| zak-mckracken-boot.d64 | asks for side 1 (D8) | not measured; joystick in port 1 |
-| last-ninja-b, maniac-mansion-b, turrican2-b, edge-of-disgrace-1a/1b, zak-mckracken-1/2 | second sides | through the keyboard's D8 |
+| zak-mckracken-boot.d64 (+ zak-mckracken-1 by the keyboard's D8) | the cracker's intro, then "Put in side 1"; side 1: the game's intro | joystick in port 1 (pause menu). Fire past the intro, D8 only once "Put in side 1" shows (a disk changed while the boot loads leaves a blue screen), fire: the game's intro at 50 f/s, no sound gap (2026-12-19) |
+| last-ninja-b, maniac-mansion-b, turrican2-b, edge-of-disgrace-1a/1b, zak-mckracken-2 | second sides | through the keyboard's D8 |
 | thevicesquad.d64, tombstones.d64, uwolquestformoney.d64, zilspleef.d64 | title or play | 50 f/s |
 | trolleyfollies.d64, turrican2-a.d64 | title or play | 50 f/s, loads in Fast disk |
 | fleetfoot, gulp, gumdrop, jetdash, nighthold, prince-of-persia, shadow-of-the-beast, skyhop, sunrush, swarm, thorn, vexor, zyron (.crt) | title or play | 50 f/s |
@@ -47,4 +47,4 @@ core loads `/data/off.sav` (171 KB for Robocop 2, 0.2 s) and goes on where
 it was.
 
 Every file of the card now measured on the console but the second sides
-(reached through D8) and zak-mckracken-boot.
+(reached through D8).
