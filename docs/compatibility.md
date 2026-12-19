@@ -42,9 +42,9 @@ Notes:
   waiting for a key; the on-screen keyboard (GAME) types it.
 
 Resume (POWER in a game, then on again): checked on the console both ways.
-
-Every file of the card now measured on the console but the second sides
-(reached through D8) and zak-mckracken-boot.
 Woken from standby, the game goes on from memory; from a cold start the
 core loads `/data/off.sav` (171 KB for Robocop 2, 0.2 s) and goes on where
 it was.
+
+Every file of the card now measured on the console but the second sides
+(reached through D8) and zak-mckracken-boot.
