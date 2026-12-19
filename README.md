@@ -66,11 +66,13 @@ Free games to start with: [wagiminator/C64-Games](https://github.com/wagiminator
   themselves; they are read from the flash, so large ones fit too.
 - **Tapes** (`.tap`) play into the C64 as the datasette does, pulse by
   pulse, so turbo loaders work too: the core types `LOAD` with PLAY
-  pressed, and `RUN` when it is loaded. A tape takes as long as it did:
-  minutes. The pause menu has PLAY/STOP, rewind (for games that load more
-  from the tape later) and **Fast tape**, which runs the C64 as fast as
-  the console can while the tape moves, without sound, and presses C= at
-  FOUND.
+  pressed, and `RUN` when it is loaded. While the tape moves, the C64 runs
+  as fast as the console can, without sound, and C= is pressed at FOUND
+  (**Fast tape**, on unless the pause menu turns it off): once loaded,
+  the game runs at its own speed with its sound. Turned off, a tape takes
+  as long as it did -- minutes -- with its loader's music. The pause menu
+  also has PLAY/STOP and rewind (for games that load more from the tape
+  later).
 
 ## Controls
 

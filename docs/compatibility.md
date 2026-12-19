@@ -33,7 +33,7 @@ Follies, Turrican II.
 | trolleyfollies.d64, turrican2-a.d64 | title or play | 50 f/s, loads in Fast disk |
 | fleetfoot, gulp, gumdrop, jetdash, nighthold, prince-of-persia, shadow-of-the-beast, skyhop, sunrush, swarm, thorn, vexor, zyron (.crt) | title or play | 50 f/s |
 | the 24 .prg (100box ... wtf) | title, menu or play | 50 f/s |
-| lsstrilogy, tai-pan-a, v, zyron-cinta, great-escape (.tap) | load and title or play | 50 f/s once loaded; a tape loads in real time, as on the machine: from under 3 minutes (Little Sara Sister) to 11 (The Great Escape); Fast tape in the pause menu shortens it |
+| lsstrilogy, tai-pan-a, v, zyron-cinta, great-escape (.tap) | load and title or play | 50 f/s once loaded, with no sound gap. Fast tape (on at first) to the title or play: Little Sara Sister's menu 42 s, ZYRON 45 s, Tai-Pan 133 s, V 140 s, The Great Escape 240 s (2026-12-19, volume 4); turned off, as on the machine: from under 3 minutes (Little Sara Sister) to 11 (The Great Escape) |
 
 Notes:
 - shinobidenzero.prg: at game over, fire ("rewind time") resets the C64 to

@@ -68,11 +68,13 @@ Juegos gratuitos para empezar: [wagiminator/C64-Games](https://github.com/wagimi
   solos; se leen desde la flash, así que caben también los grandes.
 - **Cintas** (`.tap`): se reproducen en el C64 como lo hace el datasette,
   pulso a pulso, así que también funcionan los cargadores turbo: el core
-  escribe `LOAD` con PLAY pulsado, y `RUN` al terminar la carga. Una cinta
-  tarda lo que tardaba: minutos. El menú de pausa tiene PLAY/STOP,
-  rebobinar (para juegos que cargan más de la cinta después) y **Fast
-  tape**, que hace correr el C64 todo lo rápido que puede la consola
-  mientras se mueve la cinta, sin sonido, y pulsa C= en FOUND.
+  escribe `LOAD` con PLAY pulsado, y `RUN` al terminar la carga. Mientras
+  se mueve la cinta, el C64 corre todo lo rápido que puede la consola, sin
+  sonido, y se pulsa C= en FOUND (**Fast tape**, activado salvo que lo
+  quites en el menú de pausa): una vez cargado, el juego va a su velocidad
+  y con su sonido. Desactivado, una cinta tarda lo que tardaba -- minutos --
+  con la música de su cargador. El menú de pausa tiene también PLAY/STOP y
+  rebobinar (para juegos que cargan más de la cinta después).
 
 ## Controles
 

@@ -284,6 +284,8 @@ static void audio_release(void)
     audio_stop_playing();
 }
 
+static bool tape_hurrying;                  /* fast tape ran this frame's extras: no sound */
+
 static void audio_submit(void)
 {
     static int vol, muted;
@@ -294,7 +296,7 @@ static void audio_submit(void)
     /* muted: played at volume 0, never with play = 0 -- the firmware then
        writes silence without taking from the ring, and the pacing waited
        out its timeout every few frames (gmrunner's lesson) */
-    pcm_audio_set(muted ? 0 : vol, 1);
+    pcm_audio_set(muted || tape_hurrying ? 0 : vol, 1);
     pcm_audio_enable(1);
     bool gap;
     {
@@ -529,11 +531,13 @@ static bool view_cb(odroid_dialog_choice_t *option, odroid_dialog_event_t event,
 
 /* The datasette from the pause menu: PLAY/STOP, rewind, and fast loading
    -- while the tape moves, as many frames as fit in a frame's time are run,
-   only the last shown, without sound (off at first: a tape takes as long
-   as on the machine). The choice is kept (odroid_settings). */
+   only the last shown, without sound (on at first: a turbo tape takes
+   minutes at the machine's speed, The Great Escape 11; the pause menu
+   turns it off for the loader's music and pictures). The choice is kept
+   (odroid_settings). */
 #define FAST_KEY "C64FastTape"
 #ifndef C64_FAST_TAPE_DEFAULT
-#define C64_FAST_TAPE_DEFAULT 0             /* (1: a build for tests under gwemu) */
+#define C64_FAST_TAPE_DEFAULT 1
 #endif
 static bool fast_tape;
 static char tape_value[8], fast_value[4];
@@ -607,15 +611,18 @@ static void note_screen(void)               /* after each frame run */
    shown began at DWT cycle c0, the last one run took 'per', and all of them
    within 'quarters' quarters of a refresh (counted from the frame's start:
    from the end of its first frame, a slow frame and its extras ran past
-   the vblank, and the ring ran dry). Fast tape: three quarters, the
-   frame's swap and its sound make the next refresh. Fast disk: four
-   refreshes -- a frame of a load (the 1541's CPU running) takes 55-65 %
-   of one, two never fitted in three quarters and the loads went no faster
-   (the console's: Maniac Mansion's 1630 frames on, 1626 off); its screen is
-   still and its SID quiet, so the refreshes in between show the same
-   picture and the ring runs dry in silence. 80 ms, the watchdog's quarter. */
+   the vblank, and the ring ran dry). Both four refreshes, 80 ms, the
+   watchdog's quarter: the refreshes in between show the same picture and
+   the ring runs dry in silence. Fast disk -- a frame of a load (the 1541's
+   CPU running) takes 55-65 % of one, two never fitted in three quarters
+   and the loads went no faster (the console's: Maniac Mansion's 1630
+   frames on, 1626 off); its screen is still and its SID quiet. Fast tape
+   -- a turbo loader's striped border takes 42 % of a refresh a frame, and
+   three quarters fitted none more (the console's: ZYRON's turbo part at
+   the machine's speed); played at volume 0 meanwhile, the loader's music
+   would come in pieces. */
 #define FAST_DISK_QUARTERS  16
-#define FAST_TAPE_QUARTERS  3
+#define FAST_TAPE_QUARTERS  16
 static bool frame_time_left(uint32_t c0, uint32_t per, uint32_t quarters)
 {
     uint32_t budget = get_SystemCoreClock() / FRAME_HZ / 4 * quarters;
@@ -1100,6 +1107,7 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
         cbm_run_frame();
         uint32_t c1 = common_emu_get_dwt_cycles();
         note_screen();
+        tape_hurrying = false;
         if (disk_loading_quietly() && frame_time_left(c0, c1 - c0, FAST_DISK_QUARTERS)) {
             /* more frames while the disk loads, while they fit in the
                frame's time; their sound is dropped, unless it starts */
@@ -1121,9 +1129,10 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
                 wdog_refresh();
                 per = common_emu_get_dwt_cycles() - f0;
             } while (disk_loading_quietly() && frame_time_left(c0, per, FAST_DISK_QUARTERS));
-        } else if (fast_tape && tape_moving()) {
+        } else if ((tape_hurrying = fast_tape && tape_moving())) {
             /* more frames while the tape moves, while they fit in the
-               frame's time; their sound is dropped */
+               frame's time; their sound is dropped, and the frame's own
+               played at volume 0 */
             static int16_t drop[2 * 256];
             uint32_t per = c1 - c0;
             while (tape_moving() && frame_time_left(c0, per, FAST_TAPE_QUARTERS)) {
