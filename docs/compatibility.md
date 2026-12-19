@@ -22,13 +22,14 @@ Follies, Turrican II.
 |---|---|---|
 | algol.d64, atomheart.d64, captaincloudberry.d64, electricwarrior.d64, explodingfish.d64, gruniozerca.d64, gulp-disco.d64, icebloxplus.d64, joegunngold.d64, lumberjack.d64, mayhem-in-monsterland.d64, mazeofdeath.d64, nanakoincastle.d64, sentence.d64, sirababol.d64, snafu.d64 | title or play | 50 f/s |
 | honeybee.d64, maniac-mansion-a.d64, quodinitexit.d64, summer-games.d64 | title or play | 50 f/s, loads in Fast disk |
-| edge-of-disgrace-0.d64 (+1a, 1b by the keyboard's D8) | demo | 50 f/s in its sprite parts |
+| edge-of-disgrace-0.d64 (+1a, 1b by the keyboard's D8) | demo; on 1a (inserted when asked, no key needed) its parts run until, about 9 minutes in, a part's raster interrupts find CIA 1's timer about 16 cycles off what they expect and the CPU jams (PC $B5D2) -- not solved: which side is wrong needs a reference emulator | 50 f/s in its sprite parts |
 | robocop2.crt | play | 50 f/s; save, load and Resume checked |
 | itsmagic.d64 | asks "use the fastloader? (Y/N)" | waits for that key (on-screen keyboard) |
 | last-ninja-a.d64 | title, then the protection fails | needs the original's .g64 |
 | winter-games.d64 | asks "PAL/NTSC fastload (Y/N)" | Y (typed on the on-screen keyboard): its fast loader, then the ceremony at 50 f/s with no sound gap; N works too |
 | zak-mckracken-boot.d64 (+ zak-mckracken-1 by the keyboard's D8) | the cracker's intro, then "Put in side 1"; side 1: the game's intro | joystick in port 1 (pause menu). Fire past the intro, D8 only once "Put in side 1" shows (a disk changed while the boot loads leaves a blue screen), fire: the game's intro at 50 f/s, no sound gap (2026-12-19) |
-| last-ninja-b, maniac-mansion-b, turrican2-b, edge-of-disgrace-1a/1b, zak-mckracken-2 | second sides | through the keyboard's D8 |
+| maniac-mansion-a.d64 (+ maniac-mansion-b by D8) | kids chosen, START, the intro, "Put in side 2"; side 2: the game, its verbs | not on the console (the same swap as Zak's); joystick in port 1 |
+| last-ninja-b, turrican2-b, edge-of-disgrace-1a/1b, zak-mckracken-2 | second sides | through the keyboard's D8 |
 | thevicesquad.d64, tombstones.d64, uwolquestformoney.d64, zilspleef.d64 | title or play | 50 f/s |
 | trolleyfollies.d64, turrican2-a.d64 | title or play | 50 f/s, loads in Fast disk |
 | fleetfoot, gulp, gumdrop, jetdash, nighthold, prince-of-persia, shadow-of-the-beast, skyhop, sunrush, swarm, thorn, vexor, zyron (.crt) | title or play | 50 f/s |
