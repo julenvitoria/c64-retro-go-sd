@@ -91,8 +91,9 @@ in view. The d-pad moves (held, it repeats), A presses the key (it stays
 down while A does), B is DEL and TIME a sticky SHIFT; SHIFT, C= and CTRL
 caps hold for the next key (SHIFT once more: locked, red). The arrows are
 the cursor keys, `Rst` RESTORE, `X` closes, and **D8** lists the disk
-images in the game's folder to put another in drive 8 -- for games on
-more than one disk. GAME closes it too.
+images in the game's folder, in name order, to put another in drive 8 --
+for games on more than one disk; change it only once the game asks for
+it. GAME closes it too.
 
 **The pause menu** (PAUSE/SET) has, besides retro-go's own:
 - **Joystick:** port 2 or 1. Most games read port 2; Maniac Mansion and

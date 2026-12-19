@@ -93,8 +93,9 @@ vista. La cruceta se mueve (mantenida, repite), A pulsa la tecla (se queda
 pulsada mientras A), B es DEL y TIME un SHIFT enganchado; SHIFT, C= y CTRL
 se enganchan para la siguiente tecla (SHIFT otra vez: bloqueado, en rojo).
 Las flechas son las teclas de cursor, `Rst` es RESTORE, `X` cierra y
-**D8** lista las imágenes de disco de la carpeta del juego para meter otra
-en la unidad 8, para juegos de varios discos. GAME también lo cierra.
+**D8** lista por orden alfabético las imágenes de disco de la carpeta del
+juego para meter otra en la unidad 8, para juegos de varios discos;
+cámbialo solo cuando el juego lo pida. GAME también lo cierra.
 
 **El menú de pausa** (PAUSE/SET) tiene, además de lo de retro-go:
 - **Joystick:** puerto 2 o 1. La mayoría de juegos leen el 2; Maniac
