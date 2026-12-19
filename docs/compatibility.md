@@ -22,7 +22,7 @@ Follies, Turrican II.
 |---|---|---|
 | algol.d64, atomheart.d64, captaincloudberry.d64, electricwarrior.d64, explodingfish.d64, gruniozerca.d64, gulp-disco.d64, icebloxplus.d64, joegunngold.d64, lumberjack.d64, mayhem-in-monsterland.d64, mazeofdeath.d64, nanakoincastle.d64, sentence.d64, sirababol.d64, snafu.d64 | title or play | 50 f/s |
 | honeybee.d64, maniac-mansion-a.d64, quodinitexit.d64, summer-games.d64 | title or play | 50 f/s, loads in Fast disk |
-| edge-of-disgrace-0.d64 (+1a, 1b by the keyboard's D8) | demo; on 1a (inserted when asked, no key needed) its parts run until, about 9 minutes in, a part's raster interrupts find CIA 1's timer about 16 cycles off what they expect and the CPU jams (PC $B5D2) -- not solved: which side is wrong needs a reference emulator | 50 f/s in its sprite parts |
+| edge-of-disgrace-0.d64 (+1a, 1b by the keyboard's D8) | demo; on 1a (inserted when asked, no key needed) its parts run until, about 9 minutes in, a part's raster interrupts find CIA 1's timer about 16 cycles off what they expect and the CPU jams (PC $B5D2) -- not solved: which side is wrong needs a reference emulator | 50 f/s in its sprite parts; on 1a (2026-12-19) most parts at 50 f/s, a few heavy ones at 45-48, and the same stop at its purple line picture about 9 minutes in |
 | robocop2.crt | play | 50 f/s; save, load and Resume checked |
 | itsmagic.d64 | asks "use the fastloader? (Y/N)" | waits for that key (on-screen keyboard) |
 | last-ninja-a.d64 | title, then the protection fails | needs the original's .g64 |
