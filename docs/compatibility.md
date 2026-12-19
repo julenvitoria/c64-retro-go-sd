@@ -26,14 +26,14 @@ Follies, Turrican II.
 | robocop2.crt | play | 50 f/s; save, load and Resume checked |
 | itsmagic.d64 | asks "use the fastloader? (Y/N)" | waits for that key (on-screen keyboard) |
 | last-ninja-a.d64 | title, then the protection fails | needs the original's .g64 |
-| winter-games.d64 | asks "PAL/NTSC fastload (Y/N)" | answer N (Y: black screen) |
+| winter-games.d64 | asks "PAL/NTSC fastload (Y/N)" | Y (typed on the on-screen keyboard): its fast loader, then the ceremony at 50 f/s with no sound gap; N works too |
 | zak-mckracken-boot.d64 | asks for side 1 (D8) | not measured; joystick in port 1 |
 | last-ninja-b, maniac-mansion-b, turrican2-b, edge-of-disgrace-1a/1b, zak-mckracken-1/2 | second sides | through the keyboard's D8 |
 | thevicesquad.d64, tombstones.d64, uwolquestformoney.d64, zilspleef.d64 | title or play | 50 f/s |
 | trolleyfollies.d64, turrican2-a.d64 | title or play | 50 f/s, loads in Fast disk |
 | fleetfoot, gulp, gumdrop, jetdash, nighthold, prince-of-persia, shadow-of-the-beast, skyhop, sunrush, swarm, thorn, vexor, zyron (.crt) | title or play | 50 f/s |
 | the 24 .prg (100box ... wtf) | title, menu or play | 50 f/s |
-| great-escape, lsstrilogy, tai-pan-a, v, zyron-cinta (.tap) | load and title | not measured (Zyron earlier: 50 f/s) |
+| lsstrilogy, tai-pan-a, v, zyron-cinta, great-escape (.tap) | load and title or play | 50 f/s once loaded; a tape loads in real time, as on the machine: from under 3 minutes (Little Sara Sister) to 11 (The Great Escape); Fast tape in the pause menu shortens it |
 
 Notes:
 - shinobidenzero.prg: at game over, fire ("rewind time") resets the C64 to
@@ -42,6 +42,9 @@ Notes:
   waiting for a key; the on-screen keyboard (GAME) types it.
 
 Resume (POWER in a game, then on again): checked on the console both ways.
+
+Every file of the card now measured on the console but the second sides
+(reached through D8) and zak-mckracken-boot.
 Woken from standby, the game goes on from memory; from a cold start the
 core loads `/data/off.sav` (171 KB for Robocop 2, 0.2 s) and goes on where
 it was.
