@@ -218,6 +218,7 @@ typedef struct {
     const uint8_t *basic, *kernal, *chargen;
     int line;                           /* raster line being run */
     uint64_t line_start;                /* its first cycle */
+    uint64_t frame_next;                /* the next frame's first cycle (0: from the clock) */
     /* The machine's clock (1 MHz cycles: the CIAs, the VIC, the SID, the
      * drives). The CPU's counter is the same at 1 MHz; at the C128's 2 MHz
      * it counts twice as fast from fast_cpu0 / fast_clock0.

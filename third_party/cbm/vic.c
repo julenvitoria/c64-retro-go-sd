@@ -1011,12 +1011,24 @@ void vic_get_state(cbm_chips_t *c)
 
 /* ---- Registers ---- */
 
+/* The raster line a read sees. The CPU runs whole instructions, so one that
+ * starts at the line's last cycles reads the next line's: the counter has
+ * moved on by then (stable-raster code tells the two apart).
+ */
+static int read_line(void)
+{
+    if (cbm_line_cycle() < CBM_LINE_CYCLES) {
+        return s_line;
+    }
+    return s_line + 1 == CBM_LINES ? 0 : s_line + 1;
+}
+
 uint8_t vic_read(uint8_t reg)
 {
     reg &= 0x3F;
     switch (reg) {
-    case 0x11: return (r[0x11] & 0x7F) | ((s_line & 0x100) >> 1);
-    case 0x12: return s_line & 0xFF;
+    case 0x11: return (r[0x11] & 0x7F) | ((read_line() & 0x100) >> 1);
+    case 0x12: return read_line() & 0xFF;
     case 0x16: return r[0x16] | 0xC0;
     case 0x18: return r[0x18] | 0x01;
     case 0x19: return s_irq | 0x70 | ((s_irq & r[0x1A] & 0x0F) ? 0x80 : 0);

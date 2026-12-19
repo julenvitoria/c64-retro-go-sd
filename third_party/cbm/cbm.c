@@ -622,7 +622,15 @@ void CBM_HOT cbm_run_frame(void)
     }
     input_frame();
     m6502_t *c = &cbm.cpu;
-    uint64_t start = cbm.clock;
+    /* Frames are CBM_FRAME_CYCLES apart, like the VIC's: the next one starts
+     * where this one ends, not where its last instruction did (timers set
+     * against the raster stay in step with it).
+     */
+    uint64_t start = cbm.frame_next;
+    if (start == 0 || cbm.clock < start || cbm.clock - start >= CBM_LINE_CYCLES) {
+        start = cbm.clock;              /* the first frame (or the clock went elsewhere) */
+    }
+    cbm.frame_next = start + CBM_FRAME_CYCLES;
     static bool restore;
     if (input_restore() && !restore) {
         m6502_nmi(c);                   /* RESTORE: NMI on the key's edge */
