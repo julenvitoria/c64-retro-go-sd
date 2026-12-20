@@ -34,7 +34,7 @@ jobs:
           echo "$RUNNER_TEMP/arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-eabi/bin" >> "$GITHUB_PATH"
           echo "GCC_PATH=$RUNNER_TEMP/arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-eabi/bin" >> "$GITHUB_ENV"
 
-      - name: PC emulation (the tests need ROMs: PC only)
+      - name: PC emulation (the tests need ROMs, so they run on the PC only)
         run: make runners -j$(nproc)
 
       - name: Console core
