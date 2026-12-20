@@ -139,4 +139,9 @@ The full list: [Compatibility](docs/compatibility.md).
 ## Licence
 
 GPL v2, like retro-go ([COPYING](COPYING)). esp32cbm and esp32emu are MIT,
-TLSF BSD: their licences are in `third_party/`.
+TLSF BSD: their licences are in `third_party/`. The core SDK in `port/sdk` comes from sylverb's
+Retro-Go SD firmware, with STMicroelectronics' HAL (BSD-3-Clause) and Arm's CMSIS
+(Apache-2.0): [port/sdk/LICENSES.md](port/sdk/LICENSES.md).
+
+Not affiliated with Commodore or Nintendo. Commodore 64 and the Commodore logo, shown
+in the launcher, are their owners' trademarks.
