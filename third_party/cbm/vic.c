@@ -83,6 +83,10 @@ static uint16_t s_off_frame[1];         /* s_out for a window row the frame leav
 static uint32_t *s_hash_slot[CBM_FRAME_SLOTS], *s_key_slot[CBM_FRAME_SLOTS];
 static int s_frame_y0 = CBM_FRAME_Y0;   /* the frame's first window line (cbm_frame_shift()) */
 static uint8_t *s_key_border_slot[CBM_FRAME_SLOTS];
+/* Lines drawn over since (cbm_frame_forget_lines()): written again even if
+ * the same, but not a change of the picture (cbm_screen_signature())
+ */
+static uint8_t *s_over_slot[CBM_FRAME_SLOTS], *s_over;
 #endif
 static int s_x;                         /* drawn up to window x */
 static uint64_t s_stall;                /* cycles of this line the CPU can't read (bit k = cycle k+1) */
@@ -644,9 +648,19 @@ static void commit_line(void)
     for (int i = 0; i < CBM_FRAME_W / 4; i++) {
         h = (h ^ w[i]) * 16777619u;
     }
+#ifdef CBM_FRAME_CROP
+    bool over = s_over[y] != 0;
+    if (h == s_hash[y] && !over) {
+        return;
+    }
+    s_over[y] = 0;
+    bool changed = h != s_hash[y];
+#else
     if (h == s_hash[y]) {
         return;
     }
+    bool changed = true;
+#endif
     s_hash[y] = h;
     /* Advance both pointers; avoid recomputing the output index per pair. */
     const uint8_t *p = s_pix + CBM_FRAME_X0;
@@ -660,7 +674,9 @@ static void commit_line(void)
         p += 8;
         o += 4;
     }
-    s_dirty = true;
+    if (changed) {
+        s_dirty = true;
+    }
 }
 
 void vic_catch_up(void)
@@ -1120,6 +1136,7 @@ void cbm_frame_target(uint16_t *frame, int slot)
     s_hash = s_hash_slot[slot];
     s_key = s_key_slot[slot];
     s_key_border = s_key_border_slot[slot];
+    s_over = s_over_slot[slot];
 }
 
 void cbm_frame_shift(int y0)
@@ -1157,7 +1174,7 @@ void cbm_frame_forget_lines(int slot, int y, int n)
         return;
     }
     y += s_frame_y0;                    /* the frame's line y is this window line */
-    memset(s_hash_slot[slot] + y, 0xFF, n * sizeof(uint32_t));
+    memset(s_over_slot[slot] + y, 1, n);
     memset(s_key_slot[slot] + y, 0, n * sizeof(uint32_t));
 }
 #endif
@@ -1171,6 +1188,8 @@ void vic_init(void)
             s_hash_slot[i] = cbm_malloc(CBM_SCREEN_HEIGHT * sizeof(uint32_t));
             s_key_slot[i] = cbm_malloc(CBM_SCREEN_HEIGHT * sizeof(uint32_t));
             s_key_border_slot[i] = cbm_malloc(CBM_SCREEN_HEIGHT);
+            s_over_slot[i] = cbm_malloc(CBM_SCREEN_HEIGHT);
+            memset(s_over_slot[i], 0, CBM_SCREEN_HEIGHT);
         }
         cbm_frame_target(cbm.cfg.frame, 0);
     }

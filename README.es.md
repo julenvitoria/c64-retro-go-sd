@@ -75,6 +75,11 @@ Juegos gratuitos para empezar: [wagiminator/C64-Games](https://github.com/wagimi
   y con su sonido. Desactivado, una cinta tarda lo que tardaba -- minutos --
   con la música de su cargador. El menú de pausa tiene también PLAY/STOP y
   rebobinar (para juegos que cargan más de la cinta después).
+- Mientras carga un disco (con la luz de la unidad encendida o el motor en
+  marcha) sale un disquete pequeño en la esquina de abajo a la derecha,
+  sobre el borde (arriba a la derecha en la pantalla *Top*); mientras se
+  mueve una cinta, una cinta. **Load icon** en el menú de pausa los quita
+  (se recuerda).
 
 ## Controles
 
@@ -105,7 +110,7 @@ cámbialo solo cuando el juego lo pida. GAME también lo cierra.
   juegos con sprites en el borde de abajo). Las 200 líneas del C64 se ven
   enteras en las tres.
 - **Tape**, **Rewind tape** y **Fast tape** para una `.tap`, **Fast disk**
-  para un disco.
+  para un disco, **Load icon** para los dos.
 
 El puerto de joystick y la pantalla se guardan para cada juego, en
 `/data/c64/<juego>.cfg`.

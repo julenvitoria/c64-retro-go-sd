@@ -73,6 +73,10 @@ Free games to start with: [wagiminator/C64-Games](https://github.com/wagiminator
   as long as it did -- minutes -- with its loader's music. The pause menu
   also has PLAY/STOP and rewind (for games that load more from the tape
   later).
+- While a disk loads (the drive's light on or its motor running) a small
+  floppy shows in the lower right corner, over the border (upper right in
+  the *Top* screen); while a tape moves, a cassette. **Load icon** in the
+  pause menu turns them off (kept).
 
 ## Controls
 
@@ -102,7 +106,7 @@ it. GAME closes it too.
   and below), *Top* (40 above) or *Bottom* (40 below, for games with
   sprites in the lower border). The C64's 200 lines are whole in all three.
 - **Tape**, **Rewind tape** and **Fast tape** for a `.tap`, **Fast disk**
-  for a disk.
+  for a disk, **Load icon** for both.
 
 The joystick port and the screen are kept for each game, in
 `/data/c64/<game>.cfg`.

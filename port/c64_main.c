@@ -686,9 +686,10 @@ static int auto_quiet;
 /* The load icon: a floppy while drive 8's light is on or its motor runs, a
    cassette while the tape moves, in the lower right corner over the border
    (the upper right in the Top view, which leaves no border below). Drawn
-   into the frame after the VIC: those lines of that buffer are forgotten,
-   so the next frame drawn into it has them anew, and the icon goes with
-   the load. On at first; the pause menu turns it off (kept). */
+   into the frame after the VIC: those lines of that buffer are written
+   anew by the next frame drawn into it, so the icon goes with the load --
+   not a change of the picture: fast disk still sees a still screen. On at
+   first; the pause menu turns it off (kept). */
 #define LOAD_ICON_KEY   "C64LoadIcon"
 #define ICON_W          16
 #define ICON_H          16
