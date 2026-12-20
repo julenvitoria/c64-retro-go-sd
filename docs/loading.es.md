@@ -1,0 +1,67 @@
+# Cargar juegos
+
+[English](loading.md) | **Español** · [Volver al README](../README.es.md)
+
+## Cómo arranca cada tipo de archivo
+
+- **Discos** (`.d64`, `.g64`, `.d71`): van a la unidad 8. El núcleo escribe
+  `LOAD"*",8,1` cuando el BASIC está listo y `RUN` al terminar la carga. Un
+  juego que guarda (récords, partidas) escribe el disco en la tarjeta unos
+  segundos después de que pare la unidad, y al salir.
+- **Programas** (`.prg`, `.t64`): se ponen en memoria como haría LOAD, y RUN.
+- **Cartuchos** (`.crt`: normal, Ocean, Fun Play, Super Games, System 3,
+  Dinamic, Magic Desk, Simons' BASIC, EasyFlash de solo lectura): arrancan
+  solos. Se leen desde la flash, así que caben también los grandes.
+- **Cintas** (`.tap`): se reproducen en el C64 como lo hace el datasette,
+  pulso a pulso, así que también funcionan los cargadores turbo. El núcleo
+  escribe `LOAD` con PLAY pulsado, y `RUN` al terminar la carga. El menú de
+  pausa tiene también PLAY/STOP y rebobinar, para juegos que cargan más de
+  la cinta después.
+
+## Juegos de varios discos
+
+Pon todos los discos en la misma carpeta. Cuando el juego pida otra cara
+(«Put in side 2»), abre el teclado en pantalla (GAME), pulsa **D8** y elige
+el disco. Cámbialo solo cuando el juego lo pida: un disco cambiado mientras
+el juego aún carga puede dejarlo atascado. Mira
+[Controles y menús](controls.es.md).
+
+## Fast disk (carga rápida de disco)
+
+Mientras la unidad carga con la pantalla quieta y en silencio (LOADING, una
+pantalla vacía), el C64 va todo lo rápido que puede la consola y solo se ve
+la última imagen. Un cargador con música o imágenes, o una demo que carga
+mientras se ve, va a la velocidad de la máquina. Activado al principio;
+**Fast disk** en el menú de pausa lo quita (se recuerda).
+
+## Fast tape (carga rápida de cinta)
+
+Mientras se mueve la cinta, el C64 va todo lo rápido que puede la consola,
+sin sonido, y el núcleo pulsa C= por ti en FOUND. Una vez cargado, el juego
+va a su velocidad y con su sonido. Activado al principio; **Fast tape** en
+el menú de pausa lo quita (se recuerda). Desactivado, una cinta tarda lo
+que tardaba, con la música de su cargador.
+
+Tiempos hasta el título o la partida en la consola con Fast tape activado
+(desactivado, van de menos de 3 minutos con Little Sara Sister a 11 con The
+Great Escape):
+
+| Cinta | Fast tape activado |
+|---|---|
+| Little Sara Sister | 42 s |
+| ZYRON | 45 s |
+| Tai-Pan | 133 s |
+| V | 140 s |
+| The Great Escape | 240 s |
+
+## El icono de carga
+
+Mientras carga un disco (con la luz de la unidad encendida o el motor en
+marcha) sale un disquete pequeño en la esquina de abajo a la derecha de la
+pantalla, sobre el borde del C64; mientras se mueve una cinta, una cinta.
+Desaparece en cuanto termina la carga. En la pantalla *Top*, que no deja
+borde abajo, sale en la esquina de arriba a la derecha. Activado al
+principio; **Load icon** en el menú de pausa lo quita (se recuerda).
+
+Algunas demos y juegos cargan mientras se juega: entonces el icono sale
+también durante la partida, porque la unidad de verdad está leyendo.

@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """The console's build of the emulation against esp32cbm's own, on the PC.
 
-    make test           (builds both runners, fetches the ROMs, runs this)
+    make test           (builds both runners, runs this)
     python3 tests/regress.py [--keep]
+
+It needs your own ROMs, which are not kept in the repository: build/roms
+(or C64_ROMS=folder) with c64basic.rom, c64kernal.rom, c64chargen.rom and
+1541.rom. So it runs on the PC only, not in GitHub's build.
 
 build/cbm_host is esp32cbm as vendored with every console define off;
 build/crop/cbm_host is built as the console builds it (make CROP=1): the
@@ -34,7 +38,7 @@ import sys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 FULL = os.path.join(ROOT, "build", "cbm_host")
 CROP = os.path.join(ROOT, "build", "crop", "cbm_host")
-ROMS = os.path.join(ROOT, "build", "roms")
+ROMS = os.environ.get("C64_ROMS") or os.path.join(ROOT, "build", "roms")
 WORK = os.path.join(ROOT, "build", "run", "regress")
 
 # where the console's frame is in the whole picture (cbm.h's defaults), and
@@ -201,7 +205,8 @@ def main():
         if not os.path.exists(b):
             sys.exit(f"{b} missing: make && make CROP=1 BUILD=build/crop (make test does both)")
     if not os.path.exists(os.path.join(ROMS, "c64kernal.rom")):
-        sys.exit("ROMs missing: make roms")
+        sys.exit(f"ROMs missing: put your own c64basic.rom, c64kernal.rom, c64chargen.rom and 1541.rom "
+                 f"in {ROMS} (or C64_ROMS=folder); tools/check_roms.py checks them")
     shutil.rmtree(WORK, ignore_errors=True)
     os.makedirs(WORK)
     if not a.keep:

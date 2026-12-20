@@ -1,0 +1,51 @@
+# How it works and how to build it
+
+**English** | [Español](technical.es.md) · [Back to the README](../README.md)
+
+## The emulation
+
+The emulation is [esp32cbm](https://github.com/rlucencic/esp32cbm), Robert
+Lucencic's C64 for the ESP32: a 6510 exact to the bus cycle, the VIC-II, the
+SID, both CIAs and a real 1541 drive with its own 6502, so fast loaders and
+most copy protections work as on the machine. It is trimmed to fit the
+console's memory and checked against the original on the PC, and its timing
+against [VICE](https://vice-emu.sourceforge.io).
+
+- **Picture:** the 320 x 200 screen and 40 lines of border (20 above and 20
+  below, or as the pause menu's *Screen* puts them), 320 x 240, one to one.
+  The side borders are left out. The panel is switched to 50.125 Hz, the PAL
+  C64's own rate, so scrolling is smooth and a frame has its whole 20 ms.
+- **Sound:** the SID at 31200 Hz, at its own pitch: the resampler follows
+  the sound's clock against the panel's.
+- **Speed:** a PAL C64, 50.125 frames a second.
+- **Save states:** a state is the core's memory as it is, but for its heap's
+  free space (160-380 KB; on the console a cartridge game's saves in under a
+  second). So it loads only into the same core build and game: a new core
+  does not load the states of an older one.
+- **Not yet:** saving to tape, the C128.
+
+## Building
+
+```
+make            # build/cbm_host: the emulation on the PC, without a window
+make test       # the console's build of it against esp32cbm's, screens and disks
+make -C port    # port/c64.bin, with Arm's toolchain (GCC_PATH=...)
+```
+
+`make test` needs your own ROMs in `build/roms` (`c64basic.rom`,
+`c64kernal.rom`, `c64chargen.rom`, `1541.rom`; or `C64_ROMS=folder`). None
+are kept in the repository or fetched, so GitHub's build runs `make runners`
+and the console core, not the tests.
+
+## The code
+
+- [`third_party/`](../third_party): esp32cbm's emulation and esp32emu's 6502
+  as upstream has them ([`tools/vendor_cbm.py`](../tools/vendor_cbm.py)),
+  plus [`patches/cbm-console.patch`](../patches/cbm-console.patch): each
+  change behind a define that is off by default -- disks made a track at a
+  time (252 KB less for a D64), the 320 x 240 frame drawn straight into the
+  LCD, cartridges read in place, the datasette's hooks.
+- [`src/tape.c`](../src/tape.c): the datasette, written for this core.
+- [`port/`](../port): the console side -- screen, sound, buttons, the heap,
+  autostart, the load icon.
+- [`tests/regress.py`](../tests/regress.py): what `make test` runs.

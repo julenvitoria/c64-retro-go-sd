@@ -1,82 +1,69 @@
-# Commodore 64 for the Game & Watch (retro-go SD)
+# Commodore 64 for Game & Watch (Retro-Go SD)
 
-*[Leer en español](README.es.md)*
+**English** | [Español](README.es.md)
 
-The Commodore 64 as an external core for the **retro-go SD** firmware. The
-emulation is [esp32cbm](https://github.com/rlucencic/esp32cbm), Robert
-Lucencic's C64 for the ESP32: a 6510 exact to the bus cycle, the VIC-II,
-the SID, both CIAs and a real 1541 drive with its own 6502, so fast loaders
-and most copy protections work as on the machine. It is trimmed to fit
-the console's memory and checked against the original on the PC.
+A Commodore 64 core for the Nintendo Game & Watch running sylverb's
+Retro-Go SD firmware, version 2.0.0-rc1 or later. Disks, programs,
+cartridges and tapes start by themselves and play at the PAL C64's own
+speed, with sound. The emulation is
+[esp32cbm](https://github.com/rlucencic/esp32cbm): exact to the cycle, with
+a real 1541 drive, so fast loaders and most copy protections work as on the
+machine.
 
-**State:** it runs on the console (a Zelda Game & Watch), with sound, at
-the PAL C64's 50.125 frames a second: disks, programs, cartridges and
-tapes start by themselves and play. Tried there: Robocop 2, Prince of
-Persia (EasyFlash), Mayhem in Monsterland, Turrican II, Maniac Mansion,
-Edge of Disgrace (with its disk swaps) and more; on the PC also Winter
-Games' and The Last Ninja's fast loaders. Edge of Disgrace's
-sprite-heavy parts, which ran at 36 frames a second, now keep the 50 too;
-a demo heavier still may not.
+No games and no Commodore ROMs are included: bring your own.
+
+## Current version: v0.1.4
+
+Download `c64.bin` from the
+[latest release](https://github.com/julenvitoria/c64-retro-go-sd/releases/latest).
+Each release's notes say what changed.
+
+## What you need
+
+- A Game & Watch with Retro-Go SD v2.0.0-rc1 or later (earlier versions
+  cannot load cores from `/cores/`).
+- The C64's ROMs (BASIC, KERNAL, character set) and, for disks, the 1541
+  drive's ROM. See [The ROMs](#the-roms).
+- Your games, as `.d64`, `.g64`, `.d71`, `.prg`, `.t64`, `.crt` or `.tap`.
 
 ## On the SD card
 
-You need retro-go SD firmware v2.0.0-rc1 or later.
-
 ```
-/cores/c64.bin                 <- the core
-/bios/c64/basic.rom            <- the C64's ROMs (see below)
+/cores/c64.bin            <- the core
+/bios/c64/basic.rom       <- the C64's ROMs
 /bios/c64/kernal.rom
 /bios/c64/chargen.rom
-/bios/c64/1541.rom             <- the drive's, for disks
-/roms/c64/game.d64             <- games: .d64 .g64 .d71 .prg .t64 .crt .tap
+/bios/c64/1541.rom        <- the drive's, only for disks
+/roms/c64/game.d64        <- your games: .d64 .g64 .d71 .prg .t64 .crt .tap
 ```
 
-In the launcher it is the **Commodore 64** tab.
+In the launcher it is the **Commodore 64** tab. Pick a game and it starts:
+the core types `LOAD` and `RUN` for you.
+
+To update, replace `/cores/c64.bin`. Nothing else changes.
 
 ### The ROMs
 
-They are Commodore's and are not part of this core. [VICE](https://vice-emu.sourceforge.io)
-ships them: copy its `C64/basic-901226-01.bin`, `kernal-901227-03.bin`,
-`chargen-901225-01.bin` and `DRIVES/dos1541-325302-01+901229-05.bin` (or
-`dos1541ii-251968-03.bin`) to `/bios/c64`; the core knows those names, and
-`basic.rom`, `kernal.rom`, `chargen.rom`, `1541.rom` too. Or let
-[`tools/fetch_roms.py`](tools/fetch_roms.py) take them from Frodo's sources:
+They are Commodore's and are not part of this core: use your own copies.
+There are several revisions; the recommended ones are **KERNAL rev. 3
+(901227-03), BASIC 901226-01, CHARGEN 901225-01 and the 1541 DOS 325302-01
++ 901229-05**. KERNAL rev. 2 and the 1541-II's DOS work too.
 
-```
-python3 tools/fetch_roms.py --out /path/to/sd/bios/c64
-```
+To check yours, and to learn the name each one needs on the card, use the
+*C64 ROMs* section of
+[G&W Game Prep](https://julenvitoria.github.io/game-prep-retro-go-sd/) (in
+the browser, nothing is uploaded) or
+[`tools/check_roms.py`](tools/check_roms.py). Every revision, with its
+CRC32 and SHA-1: [The ROMs](docs/roms.md).
 
-### Games
+Without them the core says *C64 ROMs missing* (or *1541 ROM missing* for a
+disk).
 
-Free games to start with: [wagiminator/C64-Games](https://github.com/wagiminator/C64-Games)
-(eleven original games, each as disk, cartridge, program and tape) and
+### Free games to start with
+
+[wagiminator/C64-Games](https://github.com/wagiminator/C64-Games) (eleven
+original games, each as disk, cartridge, program and tape) and
 [retrobrews/c64-games](https://github.com/retrobrews/c64-games).
-
-- **Disks** (`.d64`, `.g64`, `.d71`) go in drive 8; the core types
-  `LOAD"*",8,1` once BASIC is ready, and `RUN` when the load is over. A
-  game that saves (high scores, positions) writes the disk on the card,
-  a few seconds after the drive stops and when you leave. While the drive
-  loads at a still, silent screen (LOADING, a blank screen), the C64 runs
-  as fast as the console can (**Fast disk**, on unless the pause menu
-  turns it off); a loader with music or pictures, or a demo that loads as
-  it plays, keeps the machine's speed.
-- **Programs** (`.prg`, `.t64`) are put in memory as LOAD would, then RUN.
-- **Cartridges** (`.crt`: normal, Ocean, Fun Play, Super Games, System 3,
-  Dinamic, Magic Desk, Simons' BASIC, EasyFlash read-only) start by
-  themselves; they are read from the flash, so large ones fit too.
-- **Tapes** (`.tap`) play into the C64 as the datasette does, pulse by
-  pulse, so turbo loaders work too: the core types `LOAD` with PLAY
-  pressed, and `RUN` when it is loaded. While the tape moves, the C64 runs
-  as fast as the console can, without sound, and C= is pressed at FOUND
-  (**Fast tape**, on unless the pause menu turns it off): once loaded,
-  the game runs at its own speed with its sound. Turned off, a tape takes
-  as long as it did -- minutes -- with its loader's music. The pause menu
-  also has PLAY/STOP and rewind (for games that load more from the tape
-  later).
-- While a disk loads (the drive's light on or its motor running) a small
-  floppy shows in the lower right corner, over the border (upper right in
-  the *Top* screen); while a tape moves, a cassette. **Load icon** in the
-  pause menu turns them off (kept).
 
 ## Controls
 
@@ -87,66 +74,67 @@ Free games to start with: [wagiminator/C64-Games](https://github.com/wagiminator
 | TIME | RETURN |
 | GAME | the on-screen keyboard |
 | START, SELECT (Zelda console) | F1, RUN/STOP |
-| PAUSE/SET | retro-go's menu |
+| PAUSE/SET | the pause menu |
 
-**The on-screen keyboard** is the one DosAT, DosXT and ScummVM have, with
-the C64's keys in the border above and below the picture, so the game stays
-in view. The d-pad moves (held, it repeats), A presses the key (it stays
-down while A does), B is DEL and TIME a sticky SHIFT; SHIFT, C= and CTRL
-caps hold for the next key (SHIFT once more: locked, red). The arrows are
-the cursor keys, `Rst` RESTORE, `X` closes, and **D8** lists the disk
-images in the game's folder, in name order, to put another in drive 8 --
-for games on more than one disk; change it only once the game asks for
-it. GAME closes it too.
+- **On-screen keyboard** (GAME): the C64's keys in the border above and
+  below the picture, so the game stays in view. Its **D8** key changes the
+  disk in drive 8, for games on more than one disk: do it only when the game
+  asks for the next side.
+- **Pause menu** (PAUSE/SET, then *Options*): joystick port, where the
+  picture sits on the screen, and the loading options (Fast disk, Fast tape,
+  Load icon, the tape's PLAY/STOP and rewind).
 
-**The pause menu** (PAUSE/SET) has, besides retro-go's own:
-- **Joystick:** port 2 or 1. Most games read port 2; Maniac Mansion and
-  Zak McKracken read port 1.
-- **Screen:** where the 240 lines sit: *Middle* (20 lines of border above
-  and below), *Top* (40 above) or *Bottom* (40 below, for games with
-  sprites in the lower border). The C64's 200 lines are whole in all three.
-- **Tape**, **Rewind tape** and **Fast tape** for a `.tap`, **Fast disk**
-  for a disk, **Load icon** for both.
+All the details: [Controls and menus](docs/controls.md).
 
-The joystick port and the screen are kept for each game, in
-`/data/c64/<game>.cfg`.
+## Loading
 
-## What it does and doesn't yet
+- A small **floppy** shows in the lower right corner while a disk loads, and
+  a **cassette** while a tape moves. *Load icon* in the pause menu hides it.
+- **Fast disk** and **Fast tape** (both on at first) run the C64 as fast as
+  the console can while it loads: a tape that took 11 minutes takes about 4.
+  A loader with music or pictures keeps the machine's speed.
 
-- **Picture:** the 320 x 200 screen and 40 lines of border (20 above
-  and 20 below, or as the pause menu's *Screen* puts them), 320 x 240, one
-  to one. The side borders are left out. The panel is switched to
-  50.125 Hz, the PAL C64's own rate, so scrolling is smooth and a frame
-  has its whole 20 ms.
-- **Sound:** the SID at 31200 Hz, at its own pitch: the resampler follows
-  the sound's clock against the panel's.
-- **Speed:** a PAL C64, 50.125 frames a second.
-- **Save states:** the pause menu's save and load, and *Resume* (the game
-  saved as the console powers off). A state is the core's memory as it is,
-  but for its heap's free space (160-380 KB; on the console a cartridge
-  game's saves in under a second), so it loads only into the same core build
-  and game: a new core does not load the states of an older one.
+More: [Loading games](docs/loading.md).
+
+## Saving
+
+- **Games that save on their own disk** (high scores, positions) write the
+  disk on the card a few seconds after the drive stops, and when you leave.
+  Those saves stay through core updates.
+- **Save states**: save and load from the pause menu, and *Resume* (the game
+  is saved when the console powers off and goes on when you come back). A
+  state loads only into the same core version and the same game: after an
+  update, make a new one.
+
+## Compatibility
+
+Every file on the owner's card (81 disks, cartridges, programs and tapes)
+was started on the PC, and on the console too, all but the second sides of
+games on more than one disk. On the console they
+run at 50 frames a second with no sound gaps. Among them: Robocop 2, Prince
+of Persia (EasyFlash), Mayhem in Monsterland, Turrican II, Summer Games,
+Winter Games, Zak McKracken, and the demo Edge of Disgrace.
+
+The full list: [Compatibility](docs/compatibility.md).
+
+## Known limitations
+
+- **Copy protection on `.d64`:** some games need their original's `.g64`
+  (The Last Ninja's `.d64` fails its protection after the title).
+- **Zak McKracken and Maniac Mansion** read the joystick in port 1: choose it
+  in the pause menu (it is kept for each game).
 - **Not yet:** saving to tape, the C128.
-- **Which games run:** [docs/compatibility.md](docs/compatibility.md).
+- **Very heavy demos** may drop below 50 frames a second in places.
+- The side borders of the C64's picture are not shown (the console's screen
+  is 320 wide, like the C64's picture without them).
 
-## Building
+## More
 
-```
-make            # build/cbm_host: the emulation on the PC, without a window
-make test       # the console's build of it against esp32cbm's, screens and disks
-make -C port    # port/c64.bin, with Arm's toolchain (GCC_PATH=...)
-```
-
-- [`third_party/`](third_party): esp32cbm's emulation and esp32emu's 6502
-  as upstream has them ([`tools/vendor_cbm.py`](tools/vendor_cbm.py)),
-  plus [`patches/cbm-console.patch`](patches/cbm-console.patch): each
-  change behind a define that is off by default -- disks made a track at a
-  time (252 KB less for a D64), the 320 x 240 frame drawn straight into
-  the LCD, cartridges read in place, the datasette's hooks.
-- [`src/tape.c`](src/tape.c): the datasette, written for this core.
-- [`port/`](port): the console side -- screen, sound, buttons, the heap,
-  autostart.
-- [`tests/regress.py`](tests/regress.py): what `make test` runs.
+- [Controls and menus](docs/controls.md)
+- [Loading games](docs/loading.md)
+- [Compatibility](docs/compatibility.md)
+- [The ROMs](docs/roms.md)
+- [How it works and how to build it](docs/technical.md)
 
 ## Licence
 

@@ -1,0 +1,52 @@
+# Controls and menus
+
+**English** | [Español](controls.es.md) · [Back to the README](../README.md)
+
+## Buttons
+
+| Game & Watch | C64 |
+|---|---|
+| D-pad, A | joystick in port 2, A is fire (port 1 from the pause menu) |
+| B | SPACE |
+| TIME | RETURN |
+| GAME | the on-screen keyboard |
+| START, SELECT (Zelda console) | F1, RUN/STOP |
+| PAUSE/SET | the pause menu |
+
+## The on-screen keyboard (GAME)
+
+It is the one DosAT, DosXT and ScummVM have, with the C64's keys in the
+border above and below the picture, so the game stays in view.
+
+- The d-pad moves (held, it repeats) and A presses the key: it stays down
+  while A does.
+- B is DEL and TIME a sticky SHIFT.
+- SHIFT, C= and CTRL hold for the next key. SHIFT pressed once more locks
+  it (shown in red).
+- The arrows are the cursor keys and `Rst` is RESTORE.
+- `X` closes the keyboard, and so does GAME.
+- **D8** lists the disk images in the game's folder, in name order, to put
+  another one in drive 8. It is for games on more than one disk: change the
+  disk only once the game asks for it ("Put in side 1"). A disk changed while
+  the game is still loading can leave it stuck.
+
+## The pause menu (PAUSE/SET, then Options)
+
+Besides retro-go's own options:
+
+- **Joystick:** port 2 or 1. Most games read port 2; Maniac Mansion and
+  Zak McKracken read port 1.
+- **Screen:** where the 240 lines of the console's screen sit in the C64's
+  picture: *Middle* (20 lines of border above and below), *Top* (40 above)
+  or *Bottom* (40 below, for games with sprites in the lower border). The
+  C64's 200 lines are whole in all three.
+- **Tape** (PLAY/STOP) and **Rewind tape**, for a `.tap`: for games that
+  load more from the tape later.
+- **Fast tape**, for a `.tap`, and **Fast disk**, for a disk: see
+  [Loading games](loading.md).
+- **Load icon**, for disks and tapes: the floppy or cassette shown while
+  the game loads. See [Loading games](loading.md).
+
+The joystick port and the screen are kept for each game, in
+`/data/c64/<game>.cfg`. Fast disk, Fast tape and Load icon are kept for all
+games.

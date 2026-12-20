@@ -1,11 +1,11 @@
 name: Build C64 core
 
-# Every push and pull request: the PC side built and tested (make test: the
-# console's build of the emulation against esp32cbm's own, screens and
-# disks; the ROMs fetched from Frodo's sources for it), and the console core
-# (port/c64.bin, with the core SDK vendored in port/sdk) built with Arm's
-# toolchain; both kept as the run's artifacts. A tag v* also makes a release
-# of the core -- as a DRAFT: nothing is public until it is published by hand.
+# Every push and pull request: the PC side built (make runners) and the
+# console core (port/c64.bin, with the core SDK vendored in port/sdk) built
+# with Arm's toolchain, kept as the run's artifacts. The tests (make test)
+# need Commodore's ROMs, which are neither kept nor fetched here: they run
+# on the PC only. A tag v* also makes a release of the core -- as a DRAFT:
+# nothing is public until it is published by hand.
 
 on:
   workflow_dispatch:
@@ -34,8 +34,8 @@ jobs:
           echo "$RUNNER_TEMP/arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-eabi/bin" >> "$GITHUB_PATH"
           echo "GCC_PATH=$RUNNER_TEMP/arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-eabi/bin" >> "$GITHUB_ENV"
 
-      - name: PC emulation and tests
-        run: make test -j$(nproc)
+      - name: PC emulation (the tests need ROMs: PC only)
+        run: make runners -j$(nproc)
 
       - name: Console core
         run: make -C port -j$(nproc) GCC_PATH="$GCC_PATH"

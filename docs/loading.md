@@ -1,0 +1,65 @@
+# Loading games
+
+**English** | [Español](loading.es.md) · [Back to the README](../README.md)
+
+## How each kind of file starts
+
+- **Disks** (`.d64`, `.g64`, `.d71`) go in drive 8. The core types
+  `LOAD"*",8,1` once BASIC is ready, and `RUN` when the load is over. A game
+  that saves (high scores, positions) writes the disk on the card a few
+  seconds after the drive stops, and when you leave.
+- **Programs** (`.prg`, `.t64`) are put in memory as LOAD would, then RUN.
+- **Cartridges** (`.crt`: normal, Ocean, Fun Play, Super Games, System 3,
+  Dinamic, Magic Desk, Simons' BASIC, EasyFlash read-only) start by
+  themselves. They are read from the flash, so large ones fit too.
+- **Tapes** (`.tap`) play into the C64 as the datasette does, pulse by
+  pulse, so turbo loaders work too. The core types `LOAD` with PLAY
+  pressed, and `RUN` when it is loaded. The pause menu also has PLAY/STOP
+  and rewind, for games that load more from the tape later.
+
+## Games on more than one disk
+
+Put all the disks in the same folder. When the game asks for another side
+("Put in side 2"), open the on-screen keyboard (GAME), press **D8** and pick
+the disk. Change it only once the game asks: a disk changed while the game
+is still loading can leave it stuck. See [Controls and menus](controls.md).
+
+## Fast disk
+
+While the drive loads at a still, silent screen (LOADING, a blank screen),
+the C64 runs as fast as the console can and only the last picture is shown.
+A loader with music or pictures, or a demo that loads as it plays, keeps
+the machine's speed. On at first; **Fast disk** in the pause menu turns it
+off (kept).
+
+## Fast tape
+
+While the tape moves, the C64 runs as fast as the console can, without
+sound, and C= is pressed for you at FOUND. Once loaded, the game runs at its
+own speed with its sound. On at first; **Fast tape** in the pause menu turns
+it off (kept). Turned off, a tape takes as long as it did, with its loader's
+music.
+
+Times to the title or play on the console with Fast tape on (turned off,
+they go from under 3 minutes for Little Sara Sister to 11 for The Great
+Escape):
+
+| Tape | Fast tape on |
+|---|---|
+| Little Sara Sister | 42 s |
+| ZYRON | 45 s |
+| Tai-Pan | 133 s |
+| V | 140 s |
+| The Great Escape | 240 s |
+
+## The load icon
+
+While a disk loads (the drive's light on or its motor running) a small
+floppy shows in the lower right corner of the screen, over the C64's border;
+while a tape moves, a cassette. It goes as soon as the load is over. In the
+*Top* screen, which leaves no border below, it shows in the upper right
+corner instead. On at first; **Load icon** in the pause menu turns it off
+(kept).
+
+Some demos and games load while they play: then the icon shows during play
+too, because the drive really is reading.

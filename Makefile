@@ -6,10 +6,12 @@
 #                    (CBM_FRAME_CROP), cartridges read in place (CBM_CART_IN_PLACE),
 #                    disks made a track at a time (CBM_LAZY_GCR), the
 #                    datasette (CBM_TAPE: CBM_TAPE=file.tap, script "tape play")
-#   make test        both runners, the ROMs, then tests/regress.py: the
-#                    console's build against esp32cbm's, screens and disks
-#   make roms        build/roms: the C64's and the 1541's ROMs for the PC runs
-#                    (tools/fetch_roms.py, from Frodo's sources: not kept here)
+#   make runners     both runners (the PC builds), without the tests
+#   make test        both runners, then tests/regress.py: the console's build
+#                    against esp32cbm's, screens and disks. It needs your own
+#                    ROMs in build/roms (c64basic.rom, c64kernal.rom,
+#                    c64chargen.rom, 1541.rom; or C64_ROMS=folder): none are
+#                    kept or fetched here (tools/check_roms.py checks them)
 #   make clean
 #
 # The console core is built by port/Makefile (make -C port).
@@ -51,16 +53,14 @@ $(BUILD)/obj/%.o: %.c $(FLAGS_STAMP)
 
 -include $(OBJ:.o=.d)
 
-roms:
-	python3 tools/fetch_roms.py --out $(BUILD)/roms
-
-test:
+runners:
 	$(MAKE) BUILD=build
 	$(MAKE) CROP=1 BUILD=build/crop
-	test -f build/roms/c64kernal.rom || python3 tools/fetch_roms.py --out build/roms
+
+test: runners
 	python3 tests/regress.py
 
 clean:
 	rm -rf $(BUILD)/obj $(BUILD)/cbm_host $(BUILD)/crop
 
-.PHONY: all roms test clean
+.PHONY: all runners test clean

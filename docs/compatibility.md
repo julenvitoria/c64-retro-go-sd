@@ -1,4 +1,9 @@
-# What runs: the games of the owner's card (2026-12-18, core 991b4c3 and v0.1.1, the same emulation)
+# Compatibility
+
+**English** | [Español](compatibility.es.md) · [Back to the README](../README.md)
+
+What runs: the games of the owner's card (2026-12-18, core 991b4c3 and
+v0.1.1, the same emulation; later releases checked again where noted).
 
 Two passes over the 81 files of the card's `/roms/c64`:
 
@@ -49,3 +54,6 @@ it was.
 
 Every file of the card now measured on the console but the second sides
 (reached through D8).
+
+v0.1.4 (2026-12-20, the load icon): Summer Games and ZYRON's tape checked
+again on the console: the same speeds, the loads as fast as before.
