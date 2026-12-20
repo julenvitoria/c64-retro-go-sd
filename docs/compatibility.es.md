@@ -62,3 +62,6 @@ segundas caras (a las que se llega con D8).
 v0.1.4 (20-12-2026, el icono de carga): Summer Games y la cinta de ZYRON,
 vueltos a probar en la consola: las mismas velocidades y las cargas igual
 de rápidas que antes.
+
+v0.1.5 (20-12-2026, el disquete del icono redibujado): las mismas dos, a las
+mismas velocidades.

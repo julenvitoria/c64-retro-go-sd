@@ -57,3 +57,6 @@ Every file of the card now measured on the console but the second sides
 
 v0.1.4 (2026-12-20, the load icon): Summer Games and ZYRON's tape checked
 again on the console: the same speeds, the loads as fast as before.
+
+v0.1.5 (2026-12-20, the floppy icon redrawn): the same two again, at the same
+speeds.

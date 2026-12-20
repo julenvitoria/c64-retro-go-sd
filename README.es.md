@@ -12,7 +12,7 @@ protecciones funcionan como en la máquina.
 
 No incluye juegos ni las ROM de Commodore: pon los tuyos.
 
-## Versión actual: v0.1.4
+## Versión actual: v0.1.5
 
 Descarga `c64.bin` de la
 [última versión publicada](https://github.com/julenvitoria/c64-retro-go-sd/releases/latest).
