@@ -64,4 +64,4 @@ vueltos a probar en la consola: las mismas velocidades y las cargas igual
 de rápidas que antes.
 
 v0.1.5 (20-12-2026, el disquete del icono redibujado): las mismas dos, a las
-mismas velocidades.
+mismas velocidades. v0.1.6 (la misma emulación, compilada por GitHub): igual.

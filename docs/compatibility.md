@@ -59,4 +59,4 @@ v0.1.4 (2026-12-20, the load icon): Summer Games and ZYRON's tape checked
 again on the console: the same speeds, the loads as fast as before.
 
 v0.1.5 (2026-12-20, the floppy icon redrawn): the same two again, at the same
-speeds.
+speeds. v0.1.6 (the same emulation, built by GitHub): the same again.
