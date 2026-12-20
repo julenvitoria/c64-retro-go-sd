@@ -137,10 +137,13 @@ static void frame_begin(void)
    clears what they leave when they go */
 #define REFRESH_FRAMES  (2 * FRAME_HZ)
 
+static void draw_load_icon(uint16_t *fb);
+
 static void frame_end(void)
 {
     uint16_t *fb = lcd_get_active_buffer();
     drawn = fb;
+    draw_load_icon(fb);
     if (common_emu_state.overlay != INGAME_OVERLAY_NONE) forget[slot_of(fb)] = true;
     if (osk_draw(fb)) forget[slot_of(fb)] = true;   /* the keyboard, the disk menu, a notice */
     common_ingame_overlay();
@@ -680,6 +683,86 @@ static const char *game_path;
 static const uint8_t *flash_tape, *flash_cart;  /* where the firmware maps them (save states) */
 static int auto_quiet;
 
+/* The load icon: a floppy while drive 8's light is on or its motor runs, a
+   cassette while the tape moves, in the lower right corner over the border
+   (the upper right in the Top view, which leaves no border below). Drawn
+   into the frame after the VIC: those lines of that buffer are forgotten,
+   so the next frame drawn into it has them anew, and the icon goes with
+   the load. On at first; the pause menu turns it off (kept). */
+#define LOAD_ICON_KEY   "C64LoadIcon"
+#define ICON_W          16
+#define ICON_H          16
+static bool load_icon = true;
+static char load_icon_value[4];
+static const char icon_disk[ICON_H][ICON_W + 1] = {   /* '#' white, '.' black, ' ' not drawn */
+    "################",
+    "#..............#",
+    "#.##########...#",
+    "#..............#",
+    "#.....####.....#",
+    "#....#....#....#",
+    "#....#....#....#",
+    "#....#....#....#",
+    "#.....####.....#",
+    "#..............#",
+    "#......##......#",
+    "#......##......#",
+    "#......##......#",
+    "#......##......#",
+    "#..............#",
+    "################",
+};
+static const char icon_tape[ICON_H][ICON_W + 1] = {
+    "                ",
+    "                ",
+    "################",
+    "#..............#",
+    "#.############.#",
+    "#.#..........#.#",
+    "#.#.##....##.#.#",
+    "#.#.##....##.#.#",
+    "#.#..........#.#",
+    "#.############.#",
+    "#..............#",
+    "#...########...#",
+    "#..#........#..#",
+    "################",
+    "                ",
+    "                ",
+};
+
+static void draw_load_icon(uint16_t *fb)
+{
+    if (!load_icon) return;
+    const char (*icon)[ICON_W + 1] = NULL;
+    if (game_kind == KIND_DISK) {
+        cbm_disk_status_t d;
+        cbm_disk_status(&d);
+        if (d.light >= 0 || d.motor[0]) icon = icon_disk;
+    } else if (game_kind == KIND_TAPE && tape_moving()) {
+        icon = icon_tape;
+    }
+    if (!icon) return;
+    int x0 = LCD_W - ICON_W - 4, y0 = view == 0 ? 2 : LCD_H - ICON_H - 2;
+    for (int y = 0; y < ICON_H; y++) {
+        uint16_t *o = fb + (y0 + y) * LCD_W + x0;
+        for (int x = 0; x < ICON_W; x++)
+            if (icon[y][x] != ' ') o[x] = icon[y][x] == '#' ? 0xFFFF : 0x0000;
+    }
+    cbm_frame_forget_lines(slot_of(fb), y0, ICON_H);
+}
+
+static bool load_icon_cb(odroid_dialog_choice_t *option, odroid_dialog_event_t event, uint32_t repeat)
+{
+    (void)repeat;
+    if (event == ODROID_DIALOG_PREV || event == ODROID_DIALOG_NEXT || event == ODROID_DIALOG_ENTER) {
+        load_icon = !load_icon;
+        odroid_settings_app_int32_set(LOAD_ICON_KEY, load_icon);
+    }
+    snprintf(option->value, 4, "%s", load_icon ? "On" : "Off");
+    return false;
+}
+
 static bool basic_waiting(void)
 {
     cbm_status_t s;
@@ -1049,6 +1132,8 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
 
     if (game_kind == KIND_DISK && !cbm_disk_insert(0, game_path)) fail("cannot read the disk", game_path);
     if (game_kind == KIND_DISK) fast_disk = odroid_settings_app_int32_get(FAST_DISK_KEY, 1) != 0;
+    if (game_kind == KIND_DISK || game_kind == KIND_TAPE)
+        load_icon = odroid_settings_app_int32_get(LOAD_ICON_KEY, 1) != 0;
     if (game_kind == KIND_TAPE) {
         /* read where the firmware maps it from the flash, as a cartridge */
         uint32_t size = ACTIVE_FILE->size;
@@ -1101,6 +1186,7 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
         tape_value_of(tape_value);
         snprintf(fast_value, sizeof fast_value, "%s", fast_tape ? "On" : "Off");
         snprintf(fast_disk_value, sizeof fast_disk_value, "%s", fast_disk ? "On" : "Off");
+        snprintf(load_icon_value, sizeof load_icon_value, "%s", load_icon ? "On" : "Off");
         snprintf(joy_value, sizeof joy_value, "Port %d", joy_port);
         snprintf(view_value, sizeof view_value, "%s", view_name[view]);
         /* only the rows the game has: the dialog shows a row it cannot
@@ -1116,6 +1202,8 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
         }
         if (game_kind == KIND_DISK)
             options[no++] = (odroid_dialog_choice_t){ 105, "Fast disk", fast_disk_value, 1, &fast_disk_cb };
+        if (game_kind == KIND_DISK || game_kind == KIND_TAPE)
+            options[no++] = (odroid_dialog_choice_t){ 106, "Load icon", load_icon_value, 1, &load_icon_cb };
         options[no++] = (odroid_dialog_choice_t)ODROID_DIALOG_CHOICE_LAST;
         common_emu_input_loop(&joy, options, &repaint);
         input(&joy);

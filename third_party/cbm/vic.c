@@ -1143,6 +1143,23 @@ void cbm_frame_forget(int slot)
     memset(s_hash_slot[slot], 0xFF, CBM_SCREEN_HEIGHT * sizeof(uint32_t));
     memset(s_key_slot[slot], 0, CBM_SCREEN_HEIGHT * sizeof(uint32_t));
 }
+
+void cbm_frame_forget_lines(int slot, int y, int n)
+{
+    if (y < 0) {
+        n += y;
+        y = 0;
+    }
+    if (y + n > CBM_FRAME_H) {
+        n = CBM_FRAME_H - y;
+    }
+    if (n <= 0) {
+        return;
+    }
+    y += s_frame_y0;                    /* the frame's line y is this window line */
+    memset(s_hash_slot[slot] + y, 0xFF, n * sizeof(uint32_t));
+    memset(s_key_slot[slot] + y, 0, n * sizeof(uint32_t));
+}
 #endif
 
 void vic_init(void)
