@@ -68,3 +68,9 @@ and 90 ms) and a cartridge (Fleet Foot, 141 and 91 ms). "Power off" in Atom
 Heart, opened from the list, then POWER: the game goes on where it was, and
 saves and loads again. A v0.1.6 state is refused with the notice, the game
 goes on and the file is left as it was.
+
+The same v0.1.7 on the console with a newer Retro-Go SD (v2.0.0-rc2-8):
+Summer Games saved and loaded from Retro-Go's menu in the middle of its disk
+load, then finished loading and ran at 50 frames a second. With the official
+v2.0.0-rc2 it was checked in the emulator only (gwemu): the list, the menu,
+saving and loading.

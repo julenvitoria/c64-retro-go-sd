@@ -74,3 +74,9 @@ cargar), una cinta (ZYRON, 141 y 90 ms) y un cartucho (Fleet Foot, 141 y
 partida sigue donde estaba, y vuelve a guardar y cargar. Un estado de la
 v0.1.6 se rechaza con el aviso, el juego sigue y el archivo se queda como
 estaba.
+
+La misma v0.1.7 en la consola con un Retro-Go SD más nuevo (v2.0.0-rc2-8):
+Summer Games se guardó y se cargó desde el menú de Retro-Go en plena carga del
+disco; después terminó de cargar y fue a 50 fotogramas por segundo. Con la
+v2.0.0-rc2 oficial solo se ha probado en el emulador (gwemu): la lista, el
+menú, guardar y cargar.
