@@ -622,6 +622,9 @@ static void draw(int x1)
         && s_line != (rsel ? 51 : 55) && s_line != (rsel ? 251 : 247);
     if (all_border) {
         memset(s_pix + x0, r[0x20] & 15, x1 - x0);
+        if (s_sline) {
+            memset(s_fg + x0, 0, x1 - x0);  /* no graphics here: not the last drawn line's */
+        }
     } else {
         draw_graphics(x0, x1);
         draw_border(x0, x1);
@@ -1230,3 +1233,32 @@ void vic_reset(void)
 #endif
     update_irq();
 }
+
+#ifdef CBM_STATE
+/* Between two frames: what a line starts by setting is left out */
+void vic_state(cbm_state_t *s)
+{
+    STATE(s, r);
+    STATE(s, s_bank);
+    STATE(s, s_line);
+    STATE(s, s_irq);
+    STATE(s, s_raster_irq_done);
+    STATE(s, s_den_seen);
+    STATE(s, s_badline);
+    STATE(s, s_display);
+    STATE(s, s_vc);
+    STATE(s, s_vcbase);
+    STATE(s, s_rc);
+    STATE(s, s_vm);
+    STATE(s, s_col);
+    STATE(s, s_vborder);
+    STATE(s, s_mborder);
+    STATE(s, s_mc);
+    STATE(s, s_mcbase);
+    STATE(s, s_dma);
+    STATE(s, s_disp);
+    STATE(s, s_yff);
+    STATE(s, s_sdata);
+    STATE(s, s_sline);
+}
+#endif

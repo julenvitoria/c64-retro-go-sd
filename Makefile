@@ -25,12 +25,12 @@ ARCH := $(if $(filter 1,$(M32)),-m32)
 CBM := third_party/cbm
 EMU := third_party/esp32emu
 
-SRC := $(wildcard $(CBM)/*.c) $(CBM)/host/host_main.c src/tape.c \
+SRC := $(wildcard $(CBM)/*.c) $(CBM)/host/host_main.c src/tape.c src/state.c \
        $(EMU)/m6502/m6502.c $(EMU)/m6502/m6502_dbg.c $(EMU)/z80/z80.c $(EMU)/z80/z80_dbg.c \
        $(EMU)/emudbg/emudbg.c $(EMU)/emudbg/emudbg_posix.c $(EMU)/diskspace/cbm.c
 
 DEFS := -DZ80_HOST_HOOK -DM6502_HOST_HOOK -DCONFIG_Z80_TIMING_TSTATES=1 -DCONFIG_Z80_READ_SPECIAL=1
-DEFS += $(if $(filter 1,$(CROP)),-DCBM_FRAME_CROP -DCBM_CART_IN_PLACE -DCBM_LAZY_GCR -DCBM_TAPE -DCBM_SID_EVENTS=2048 -DCBM_EJECT_BEFORE_LOAD -DCBM_IEC_EXACT)
+DEFS += $(if $(filter 1,$(CROP)),-DCBM_FRAME_CROP -DCBM_CART_IN_PLACE -DCBM_LAZY_GCR -DCBM_TAPE -DCBM_STATE -DCBM_SID_EVENTS=2048 -DCBM_EJECT_BEFORE_LOAD -DCBM_IEC_EXACT)
 INC := -I$(CBM)/include -I$(CBM) -I$(EMU)/z80/include -I$(EMU)/m6502/include -I$(EMU)/emudbg/include \
        -I$(EMU)/diskspace/include
 

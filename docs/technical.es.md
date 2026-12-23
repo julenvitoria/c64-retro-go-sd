@@ -20,11 +20,13 @@ contra el original en el PC, y sus tiempos contra
 - **Sonido:** el SID a 31200 Hz y en su tono: el remuestreo sigue el reloj
   del sonido frente al de la pantalla.
 - **Velocidad:** un C64 PAL, 50,125 fotogramas por segundo.
-- **Estados guardados:** un estado es la memoria del núcleo tal cual, menos
-  el espacio libre de su montón (160 a 380 KB; en la consola, el de un juego
-  de cartucho se guarda en menos de un segundo). Por eso solo carga en la
-  misma compilación del núcleo y el mismo juego: un núcleo nuevo no carga los
-  estados de uno anterior.
+- **Estados guardados:** un estado son los valores de la máquina uno a uno,
+  módulo a módulo (`src/state.c`): sin direcciones y sin nada de la memoria
+  propia del núcleo, así que carga con cualquier firmware y en versiones
+  posteriores del núcleo, y el programa de PC carga los de la consola. Unos
+  70 KB; 260 KB con un disco, 430 KB con uno de dos caras y 90 KB con un .G64.
+  Lleva el disco como lo tenía la unidad y solo sirve para su propio juego.
+  Los de la v0.1.6 o anteriores (la memoria del núcleo tal cual) se rechazan.
 - **Aún no:** grabar en cinta, el C128.
 
 ## Compilar
@@ -49,6 +51,7 @@ compila con `make runners` y el núcleo de la consola, sin las pruebas.
   (252 KB menos por D64), la imagen de 320 x 240 dibujada directamente en la
   pantalla, los cartuchos leídos en su sitio, los enganches del datasette.
 - [`src/tape.c`](../src/tape.c): el datasette, escrito para este núcleo.
+- [`src/state.c`](../src/state.c): el archivo de los estados guardados, escrito para este núcleo.
 - [`port/`](../port): la parte de la consola -- pantalla, sonido, botones,
   la memoria, el arranque automático, el icono de carga.
 - [`tests/regress.py`](../tests/regress.py): lo que ejecuta `make test`.

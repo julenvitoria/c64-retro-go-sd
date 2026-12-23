@@ -203,6 +203,31 @@ void tape_run(uint64_t now);            /* the edges due by then, into CIA 1's F
 void cbm_tape_changed(void);            /* (cbm.c) PLAY or the tape changed: the port and the events */
 #endif
 
+#ifdef CBM_STATE
+/* ---- state.c (the core's own, src/state.c): save states ----
+ *
+ * Each module's values, one at a time: STATE(s, value) saves or loads it.
+ * New ones go at the end, with the module's version raised in state.c
+ */
+#if !defined(CBM_LAZY_GCR) || !defined(CBM_FRAME_CROP) || !defined(CBM_CART_IN_PLACE)
+#error "CBM_STATE is for the console's build"
+#endif
+bool state_loading(const cbm_state_t *s);
+uint32_t state_version(const cbm_state_t *s);   /* the version being loaded (saving: this build's) */
+void state_fail(cbm_state_t *s);        /* it can't be loaded */
+bool state_ok(const cbm_state_t *s);
+void m6502_state(cbm_state_t *s, m6502_t *c);
+void cia_state(cbm_state_t *s, cia_t *c);
+void machine_state(cbm_state_t *s);     /* cbm.c */
+void machine_loaded(void);              /* what follows from the values, made again */
+void vic_state(cbm_state_t *s);
+void sid_state(cbm_state_t *s);
+void input_state(cbm_state_t *s);
+void cart_state(cbm_state_t *s);
+void tape_state(cbm_state_t *s);
+void drives_state(cbm_state_t *s);
+#endif
+
 /* ---- cbm.c: the machine ---- */
 
 typedef struct {

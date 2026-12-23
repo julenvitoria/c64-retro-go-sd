@@ -52,6 +52,15 @@ patches/cbm-console.patch:
   6510's port reads PLAY on bit 4 and runs the motor from bit 5, the
   tape's next pulse is one more event of the run loop, and each pulse a
   falling edge on CIA 1's FLAG (cia_flag_in()) at its cycle.
+- CBM_STATE: save states (the core's own src/state.c): each module's
+  values handed over one by one (vic_state(), drives_state() ...), no
+  addresses, so a state loads in any later build and under any firmware.
+  tests/regress.py loads some in a runner just started: every frame's
+  machine, picture and sound go on the same.
+- vic.c: a sprite in the upper or lower border met the graphics of the last
+  line drawn before it (its priority and $D01F): there are none there. It
+  also depended on which lines had been skipped, so a loaded state's first
+  frame could differ.
 - CBM_NO_HOST_DIAG: vic.c's host diagnostics (CBM_VIC_DIAG, a getenv and
   counters on every line and register write) left out of a build that is
   neither the ESP32's nor the PC runner's.

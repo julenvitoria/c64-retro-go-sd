@@ -34,6 +34,9 @@ bool osk_visible(void);
 /* GAME: open or close (keys still down are let go) */
 void osk_toggle(void);
 
+/* the keys it held are up already (a save state was loaded) */
+void osk_reset(void);
+
 /* one frame of buttons, while visible; now in milliseconds */
 void osk_input(uint32_t buttons, uint32_t now_ms);
 
@@ -43,6 +46,8 @@ bool osk_draw(uint16_t *fb);
 
 /* a notice over the top band for a second and a half, keyboard open or not */
 void osk_toast(const char *s);
+/* the same for so many frames; at most 40 characters */
+void osk_toast_for(const char *s, int frames);
 
 /* The disk menu (the "D8" cap), the list the main file's to give:
      scan     list the disk images, return how many

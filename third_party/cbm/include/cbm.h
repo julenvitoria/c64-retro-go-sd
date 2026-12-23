@@ -241,6 +241,55 @@ typedef struct {
 void cbm_tape_status(cbm_tape_status_t *status);
 #endif
 
+#ifdef CBM_STATE
+/* ---- The machine's state (state.c): save states ----
+ *
+ * The C64, its drives and their disks as they are between two
+ * cbm_run_frame() calls, to a file and back. A state holds no addresses:
+ * another build of this code loads it, into a machine made as the one
+ * saved was (cbm_init(), the same tape or cartridge inserted). The ROMs and
+ * the tape's or cartridge's image are not in it. A C64 only.
+ */
+typedef struct cbm_state cbm_state_t;
+
+/* One value of the front end's own (an integer, a bool, an array of them)
+ * saved or loaded, from cbm_state_opts_t.front
+ */
+void state_bytes(cbm_state_t *s, void *p, uint32_t n);
+#define STATE(s, v)     state_bytes((s), &(v), sizeof(v))
+
+#ifndef CBM_STATE_FRONT
+#define CBM_STATE_FRONT 1       /* the version of the front end's values */
+#endif
+
+typedef struct {
+    const char *game;           /* its path: another's state is refused (NULL: any is loaded) */
+    uint32_t game_size;         /* its file's bytes */
+    void (*front)(cbm_state_t *s);  /* the front end's values, saved and loaded (NULL: none) */
+    void (*busy)(void);         /* called now and then meanwhile (a watchdog; NULL: none) */
+} cbm_state_opts_t;
+
+enum {
+    CBM_STATE_OK,
+    /* not loaded, the machine as it was: */
+    CBM_STATE_NONE,             /* no such file */
+    CBM_STATE_DAMAGED,
+    CBM_STATE_OTHER_VERSION,    /* newer than this build knows, or from before v0.1.7 */
+    CBM_STATE_OTHER_GAME,
+    /* half loaded (the file could not be read twice, or no memory): */
+    CBM_STATE_FAILED,
+};
+
+bool cbm_state_save(const char *path, const cbm_state_opts_t *opts);
+int cbm_state_load(const char *path, const cbm_state_opts_t *opts);
+uint32_t cbm_state_crc(void);   /* of all a state would hold now (for tests) */
+
+/* Every key and joystick up at once, but a typed character's: after a load,
+ * what was held when the state was saved is not held now
+ */
+void cbm_keys_release(void);
+#endif
+
 /* ---- Programs (.PRG, .T64): into memory as LOAD would put them, then
  * RUN (typed) for BASIC programs. Not while cbm_run_frame() runs.
  */

@@ -22,6 +22,7 @@ uint32_t cbm_prof_io, cbm_prof_drive_io, cbm_prof_drives_calls;
 cbm_t cbm;
 
 static uint64_t s_next_event;           /* the earliest CIA timer underflow */
+static bool s_restore;                  /* RESTORE was down in the last frame */
 static uint8_t s_open_bus[256];         /* unmapped (Ultimax): reads $FF */
 
 /* ---- Memory ---- */
@@ -631,11 +632,10 @@ void CBM_HOT cbm_run_frame(void)
         start = cbm.clock;              /* the first frame (or the clock went elsewhere) */
     }
     cbm.frame_next = start + CBM_FRAME_CYCLES;
-    static bool restore;
-    if (input_restore() && !restore) {
+    if (input_restore() && !s_restore) {
         m6502_nmi(c);                   /* RESTORE: NMI on the key's edge */
     }
-    restore = input_restore();
+    s_restore = input_restore();
     for (int line = 0; line < CBM_LINES; line++) {
         cbm.line = line;
         cbm.line_start = start + (uint64_t)line * CBM_LINE_CYCLES;
@@ -795,3 +795,35 @@ m6502_t *cbm_main_cpu(void)
 {
     return &cbm.cpu;
 }
+
+#ifdef CBM_STATE
+/* ---- Save states (state.c) ---- */
+
+void machine_state(cbm_state_t *s)
+{
+    m6502_state(s, &cbm.cpu);
+    STATE(s, cbm.clock);
+    STATE(s, cbm.line);
+    STATE(s, cbm.line_start);
+    STATE(s, cbm.frame_next);
+    STATE(s, cbm.frames);
+    STATE(s, cbm.reset_pending);
+    STATE(s, s_restore);
+    STATE(s, cbm.port_ddr);
+    STATE(s, cbm.port_data);
+    STATE(s, cbm.port_float);
+    cia_state(s, &cbm.cia1);
+    cia_state(s, &cbm.cia2);
+    state_bytes(s, cbm.color_ram, 0x400);
+    state_bytes(s, cbm.cfg.ram, 0x10000);
+}
+
+void machine_loaded(void)
+{
+    mem_update();
+    update_events();
+    for (int i = 0; i < CBM_FRAME_SLOTS; i++) {
+        cbm_frame_forget(i);
+    }
+}
+#endif

@@ -20,6 +20,7 @@
  *                             shot <file.ppm>      screenshot
  *                             insert <d> <path>    disk into drive d (0: 8, 1: 9)
  *                             eject <d>
+ *                             save <file> | load <file> (CBM_STATE: the state)
  *                             cart <path> | prg <path>
  *                             peek <hex addr> | dump <file> (64 KB as the CPU
  *                             sees it) | dumpram <file> (all RAM, 128 KB on a
@@ -36,6 +37,8 @@
  *   CBM_Z80TRACE_PC=<pc>[:<f>]  ... from that address (and frame) on
  *   CBM_WAV=<file>          record the sound (stereo WAV)
  *   CBM_QUIET               no summary
+ *   CBM_HASH=<file>         (CBM_STATE) a line a frame: its number, and sums of
+ *                           the machine's state, the picture and the sound
  *   CBM_DEBUG=<port>        serve the debugger (esp32emu's docs/debugger.md) on
  *                           127.0.0.1:<port> and run in real time until killed
  *
@@ -88,6 +91,14 @@ static void write_ppm(const char *path)
     }
     fclose(f);
     printf("host: screenshot %s\n", path);
+}
+
+static uint32_t fnv(uint32_t h, const void *p, size_t n)
+{
+    for (const uint8_t *b = p; n--; b++) {
+        h = (h ^ *b) * 16777619u;
+    }
+    return h;
 }
 
 static uint8_t *read_file(const char *dir, const char *name, uint32_t *size)
@@ -254,6 +265,14 @@ static void run_script(uint32_t frame)
                 fprintf(stderr, "can't use %s\n", l->arg);
             }
 #endif
+#ifdef CBM_STATE
+        } else if (strcmp(l->cmd, "save") == 0) {
+            cbm_state_opts_t o = { 0 };
+            printf("host: frame %u: save %s\n", frame, cbm_state_save(l->arg, &o) ? "ok" : "failed");
+        } else if (strcmp(l->cmd, "load") == 0) {
+            cbm_state_opts_t o = { 0 };
+            printf("host: frame %u: load %d\n", frame, cbm_state_load(l->arg, &o));
+#endif
         } else if (strcmp(l->cmd, "insert") == 0) {
             int d = 0, at = 0;
             sscanf(l->arg, "%d %n", &d, &at);
@@ -407,6 +426,10 @@ int main(int argc, char **argv)
         fseek(wav, 44, SEEK_SET);
     }
 
+#ifdef CBM_STATE
+    FILE *hash = getenv("CBM_HASH") ? fopen(getenv("CBM_HASH"), "w") : NULL;
+#endif
+
     clock_t start = clock();
     for (int f = 0; f < frames; f++) {
         s_frame_now = f;
@@ -418,14 +441,22 @@ int main(int argc, char **argv)
         cbm_frame_target(s_frame[f % CBM_FRAME_SLOTS], f % CBM_FRAME_SLOTS);
 #endif
         cbm_run_frame();
+        uint32_t heard = 2166136261u;
         if (wav) {
             int16_t buf[1024 * 2];
             int n;
             while ((n = cbm_audio_render(buf, 1024)) > 0) {
                 fwrite(buf, 4, n, wav);
                 wav_frames += n;
+                heard = fnv(heard, buf, 4 * n);
             }
         }
+#ifdef CBM_STATE
+        if (hash) {
+            fprintf(hash, "%d %08x %08x %08x\n", f, cbm_state_crc(),
+                    fnv(2166136261u, s_frame[f % CBM_FRAME_SLOTS], sizeof(s_frame[0])), heard);
+        }
+#endif
         if (status_every && (f + 1) % status_every == 0) {
             cbm_status_t s;
             cbm_get_status(&s);

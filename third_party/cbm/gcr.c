@@ -693,3 +693,59 @@ bool gcr_create(const char *path, bool d71, const char *name)
     free(img);
     return ok;
 }
+
+#ifdef CBM_STATE
+/* The disk as the drive has it (drive.c): the image and what was written to
+ * it, and the tracks made, one of them perhaps half written. A .G64's other
+ * tracks are read from its file as ever.
+ */
+void gcr_state(cbm_state_t *s, gcr_disk_t *d)
+{
+    if (state_loading(s)) {
+        gcr_free(d);
+        init_tables();
+    }
+    STATE(s, d->path);
+    STATE(s, d->wp);
+    STATE(s, d->g64);
+    STATE(s, d->sides);
+    STATE(s, d->tracks);
+    STATE(s, d->id);
+    STATE(s, d->len);
+    STATE(s, d->file_off);
+    STATE(s, d->dirty);
+    STATE(s, d->written);
+    STATE(s, d->cache);
+    uint32_t size = d->image_size;
+    bool errors = d->errors != NULL;
+    STATE(s, size);
+    STATE(s, errors);
+    if (state_loading(s) && state_ok(s) && size) {
+        d->image = cbm_malloc(size);
+        d->errors = errors ? cbm_malloc(size / 256) : NULL;
+        if (d->image == NULL || (errors && d->errors == NULL)) {
+            state_fail(s);
+            return;
+        }
+        d->image_size = size;
+    }
+    if (size) {
+        state_bytes(s, d->image, size);
+    }
+    if (errors) {
+        state_bytes(s, d->errors, size / 256);
+    }
+    for (int i = 0; i < GCR_HALF_TRACKS * 2 && state_ok(s); i++) {
+        bool made = d->track[i] != NULL;
+        STATE(s, made);
+        if (!made) {
+            continue;
+        }
+        if (state_loading(s) && (d->track[i] = cbm_malloc(d->len[i])) == NULL) {
+            state_fail(s);
+            return;
+        }
+        state_bytes(s, d->track[i], d->len[i]);
+    }
+}
+#endif

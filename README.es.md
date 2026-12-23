@@ -105,8 +105,8 @@ Más: [Cargar juegos](docs/loading.es.md).
   salir. Esas partidas se conservan al actualizar el núcleo.
 - **Estados guardados**: guardar y cargar desde el menú de pausa, y
   *Reanudar* (la partida se guarda al apagar la consola y sigue al volver).
-  Un estado solo carga en la misma versión del núcleo y el mismo juego: tras
-  actualizar, haz uno nuevo.
+  Desde la v0.1.7, un estado sigue cargando después de actualizar el núcleo o
+  Retro-Go SD; los hechos con la v0.1.6 o anteriores se rechazan con un aviso.
 
 ## Compatibilidad
 

@@ -413,3 +413,62 @@ void sid_init(void)
     filter_coefficients();
     ren.pos = now;
 }
+
+#ifdef CBM_STATE
+static void voice_state(cbm_state_t *s, voice_t *v)
+{
+    STATE(s, v->acc);
+    STATE(s, v->lfsr);
+    STATE(s, v->freq);
+    STATE(s, v->pw);
+    STATE(s, v->ctrl);
+    STATE(s, v->ad);
+    STATE(s, v->sr);
+    STATE(s, v->env);
+    STATE(s, v->state);
+    STATE(s, v->rate_count);
+    STATE(s, v->exp_count);
+    STATE(s, v->msb_rose);
+}
+
+void sid_state(cbm_state_t *s)
+{
+    STATE(s, sid.reg);
+    voice_state(s, &sid.v3);
+    STATE(s, sid.v3_time);
+    uint64_t now = sid.now;
+    STATE(s, now);
+    sid.now = now;
+    for (int i = 0; i < 3; i++) {
+        voice_state(s, &ren.v[i]);
+    }
+    STATE(s, ren.reg);
+    STATE(s, ren.lp);
+    STATE(s, ren.bp);
+    STATE(s, ren.dc);
+    STATE(s, ren.pos);
+    /* the writes not played yet */
+    uint32_t n = sid.head - sid.tail;
+    STATE(s, n);
+    if (state_loading(s)) {
+        sid.head = sid.tail = 0;
+        filter_coefficients();
+    }
+    for (uint32_t i = 0; i < n && state_ok(s); i++) {
+        sid_event_t e = { 0 };
+        if (!state_loading(s)) {
+            e = sid.queue[(sid.tail + i) % EVENT_QUEUE];
+        }
+        STATE(s, e.time);
+        STATE(s, e.reg);
+        STATE(s, e.value);
+        if (state_loading(s) && sid.queue && i < EVENT_QUEUE) {
+            sid.queue[i] = e;
+            sid.head = i + 1;
+        }
+    }
+    if (state_loading(s) && cbm_audio_pending() > 10 * CBM_FRAME_CYCLES / CYCLES_PER_SAMPLE) {
+        ren.pos = sid.now;                  /* (saved with the sound off) */
+    }
+}
+#endif

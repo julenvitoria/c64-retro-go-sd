@@ -412,3 +412,22 @@ const char *cbm_cart_info(void)
 {
     return c.present ? c.info : "";
 }
+
+#ifdef CBM_STATE
+/* Its image is the session's: the same cartridge, in where the state goes */
+void cart_state(cbm_state_t *s)
+{
+    bool present = c.present;
+    uint16_t type = c.type;
+    STATE(s, present);
+    STATE(s, type);
+    if (present != c.present || (present && type != c.type)) {
+        state_fail(s);
+    }
+    STATE(s, c.bank);
+    STATE(s, c.off);
+    STATE(s, c.ef_ram);
+    STATE(s, cart_exrom);
+    STATE(s, cart_game);
+}
+#endif

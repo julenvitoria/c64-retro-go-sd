@@ -26,6 +26,13 @@ time, cartridges read in place. Both run the same scripts and must agree:
   the KERNAL's own format, with a BASIC program that pokes 123 into 49152;
   LOAD typed, PLAY pressed, RUN once loaded: 49152 must read 123.
 
+- states (the console's build only): the disk and the tape runs above again,
+  saved half way through a load, a program and a SAVE, and one of the
+  cartridges; each state loaded by a runner just started must go on exactly
+  as the run it was saved in: the machine, the picture and the sound of
+  every frame, and the D64 written in the end. A state cut short, changed
+  or of an unknown format must be refused and the machine left as it was.
+
 Run scratch goes in build/run/regress and is deleted unless --keep.
 """
 import argparse
@@ -197,6 +204,65 @@ def carts():
     return {"cart8k": crt([(0x8000, bytes(a))]), "cart16k": crt([(0x8000, bytes(b)), (0xA000, hi)])}
 
 
+def hashes(tag, lines, frames, env):
+    """a run of the console's build: a line of sums for every frame, and what it said"""
+    d = os.path.join(WORK, tag)
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "script.txt"), "w") as o:
+        o.write("".join(f"{f} {c}\n" for f, c in sorted(lines, key=lambda x: x[0])))
+    env = dict(os.environ, CBM_QUIET="1", CBM_ROMS=ROMS, CBM_SCRIPT=os.path.join(d, "script.txt"),
+               CBM_HASH=os.path.join(d, "hash"), CBM_WAV=os.path.join(d, "wav"), **env)
+    out = subprocess.run([CROP, "c64", str(frames)], env=env, check=True, capture_output=True, text=True).stdout
+    os.remove(os.path.join(d, "wav"))
+    return [line.split()[1:] for line in open(os.path.join(d, "hash"))], out
+
+
+def states():
+    disk = [(int(x.split(" ", 1)[0]), x.split(" ", 1)[1]) for x in DISK]
+    tape = [(150, "type load\\n"), (150, "tape play"), (3300, "type run\\n")]
+    ok = True
+    # (330, 1980: SAVE writing; 153: typing LOAD; 1100: loading)
+    for name, lines, points, frames in (("disk", disk, (330, 1100, 1980), 2600), ("tape", tape, (153, 1500), 3400),
+                                        ("cart8k", [], (77,), 300)):
+        path = os.path.join(WORK, {"disk": "state.d64", "tape": "test.tap"}.get(name, name + ".crt"))
+        env = {{"disk": "CBM_DISK8", "tape": "CBM_TAPE"}.get(name, "CBM_CART"): path}
+        if name == "disk":
+            run(CROP, [], [], 1, "blank", {"CBM_NEWDISK": path})
+            blank = open(path, "rb").read()
+        state = os.path.join(WORK, f"{name}.state")
+        whole, out = hashes(f"state-{name}", lines + [(p, f"save {state}{p}") for p in points], frames, env)
+        after = open(path, "rb").read()
+        bad = []
+        for p in points:
+            if name == "disk":              # (the runner writes it back at its end: blank when saved)
+                open(path, "wb").write(blank)
+            part, out = hashes(f"state-{name}-{p}", [(3, f"load {state}{p}")] +
+                               [(f - p + 3, c) for f, c in lines if f >= p], frames - p + 3, env)
+            if "load 0" not in out or part[3:] != whole[p:]:
+                bad.append(f"{p}: {out.strip()[-40:]}")
+            elif open(path, "rb").read() != after:
+                bad.append(f"{p}: another D64")
+        print(f"states, {name}: {'OK' if not bad else 'FAILED ' + ', '.join(bad)} ({len(points)})")
+        ok &= not bad
+    good = open(state + "77", "rb").read()
+    flipped = bytearray(good)
+    flipped[len(good) // 2] ^= 1
+    wrong = {"cut": (good[:-5], 2), "changed": (bytes(flipped), 2), "empty": (b"", 2),
+             "older": (good[:8] + b"\2" + good[9:], 3)}
+    env = {"CBM_CART": os.path.join(WORK, "cart8k.crt")}
+    plain, out = hashes("state-plain", [], 60, env)
+    refused = True
+    for what, (data, code) in wrong.items():
+        p = os.path.join(WORK, "wrong." + what)
+        open(p, "wb").write(data)
+        got, out = hashes("state-" + what, [(30, "load " + p)], 60, env)
+        if f"load {code}" not in out or got != plain:
+            print(f"states, {what}: FAILED ({out.strip()[-40:]})")
+            refused = False
+    print("states refused: " + ("OK" if refused else "FAILED"))
+    return ok and refused
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--keep", action="store_true", help="keep build/run/regress")
@@ -251,6 +317,8 @@ def main():
     good = "$C000 = $7B" in out
     print(f"tape: {'OK, loaded and run' if good else 'FAILED: ' + out.strip()[-80:]}")
     ok &= good
+
+    ok &= states()
 
     print("ALL OK" if ok else "FAILED")
     sys.exit(0 if ok else 1)

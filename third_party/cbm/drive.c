@@ -1041,3 +1041,101 @@ void drives_status(cbm_status_t *s)
         s->drive_pc[i] = s_drive[i].cpu.pc;
     }
 }
+
+#ifdef CBM_STATE
+/* ---- Save states (state.c) ---- */
+
+static void via_state(cbm_state_t *s, via_t *v)
+{
+    STATE(s, v->ora);
+    STATE(s, v->orb);
+    STATE(s, v->ddra);
+    STATE(s, v->ddrb);
+    STATE(s, v->acr);
+    STATE(s, v->pcr);
+    STATE(s, v->ifr);
+    STATE(s, v->ier);
+    STATE(s, v->sr);
+    STATE(s, v->t1);
+    STATE(s, v->t1_latch);
+    STATE(s, v->t2);
+    STATE(s, v->t2_latch_lo);
+    STATE(s, v->t1_armed);
+    STATE(s, v->t2_armed);
+    STATE(s, v->pb7);
+    STATE(s, v->ca1);
+    STATE(s, v->cb1);
+    STATE(s, v->ira_latch);
+    STATE(s, v->port_a_latched);
+    STATE(s, v->irq);
+    STATE(s, v->last);
+    STATE(s, v->next_event);
+}
+
+/* (a 1541: the 1571's CIA, WD1770, side and speed are the C128's) */
+void drives_state(cbm_state_t *s)
+{
+    STATE(s, s_atn);
+    STATE(s, s_clk);
+    STATE(s, s_data);
+    STATE(s, s_hist_head);
+    for (int i = 0; i < HISTORY; i++) {
+        STATE(s, s_hist[i].t);
+        STATE(s, s_hist[i].atn);
+        STATE(s, s_hist[i].clk);
+        STATE(s, s_hist[i].data);
+        if (state_loading(s)) {
+            s_hist[i].fast = -1;
+        }
+    }
+    for (int i = 0; i < CBM_DRIVES && state_ok(s); i++) {
+        drive_t *d = &s_drive[i];
+        STATE(s, d->present);
+        STATE(s, d->inserted);
+        if (d->present) {
+            if (d->rom == NULL) {
+                state_fail(s);
+                return;
+            }
+            m6502_state(s, &d->cpu);
+            via_state(s, &d->via1);
+            via_state(s, &d->via2);
+            STATE(s, d->ram);
+            STATE(s, d->half_track);
+            STATE(s, d->phase);
+            STATE(s, d->pos);
+            STATE(s, d->next_byte);
+            STATE(s, d->prev);
+            STATE(s, d->sync);
+            STATE(s, d->motor);
+            STATE(s, d->led);
+            STATE(s, d->byte_ready);
+            STATE(s, d->idle);
+            STATE(s, d->hist_pos);
+            STATE(s, d->atn);
+            STATE(s, d->clk);
+            STATE(s, d->data);
+            STATE(s, d->pb1);
+            STATE(s, d->base_c);
+            STATE(s, d->base_d);
+#ifdef CBM_IEC_EXACT
+            for (int k = 0; k < 4; k++) {
+                STATE(s, d->pb1_hist[k].t);
+                STATE(s, d->pb1_hist[k].before);
+                STATE(s, d->pb1_hist[k].after);
+            }
+            STATE(s, d->pb1_head);
+            STATE(s, d->pb1_count);
+#endif
+            if (state_loading(s)) {
+                map_drive(d);
+            }
+        }
+        if (d->inserted) {
+            gcr_state(s, d->disk);
+        } else if (state_loading(s)) {
+            gcr_free(d->disk);
+        }
+    }
+}
+#endif

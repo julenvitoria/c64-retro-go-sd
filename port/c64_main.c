@@ -40,7 +40,6 @@
 
 #include "cbm.h"
 #include "c64_heap.h"
-#include "c64_state.h"
 #include "osk.h"
 #include "ff.h"
 
@@ -397,6 +396,7 @@ static void audio_pace(void)
    it is open the buttons are its. On the Zelda console START is F1 and
    SELECT RUN/STOP. PAUSE/SET stays the firmware's menu. */
 static int joy_port = 2;
+static bool input_anew;                     /* a state was loaded: what is held now, sent again */
 
 enum { KEY_RETURN = 1, KEY_F1 = 4, KEY_SPACE = 60, KEY_CBM = 61, KEY_RUN_STOP = 63 };
 
@@ -428,6 +428,12 @@ static void input(const odroid_gamepad_state_t *joy)
     }
     static uint8_t last_bits = 0xFF;
     static int last_port;
+    static bool down[4];
+    if (input_anew) {
+        input_anew = false;
+        last_bits = 0xFF;
+        memset(down, 0, sizeof down);
+    }
     if (bits != last_bits || joy_port != last_port) {
         if (joy_port != last_port && last_port) cbm_joystick(last_port, 0);
         cbm_joystick(joy_port, bits);
@@ -440,7 +446,7 @@ static void input(const odroid_gamepad_state_t *joy)
         { ODROID_INPUT_X, KEY_F1 },         /* Zelda START */
         { ODROID_INPUT_Y, KEY_RUN_STOP },   /* Zelda SELECT */
     };
-    static bool down[sizeof keys / sizeof keys[0]];
+    _Static_assert(sizeof keys / sizeof keys[0] == sizeof down, "a flag a key");
     for (unsigned i = 0; i < sizeof keys / sizeof keys[0]; i++) {
         bool d = !osk && joy->values[keys[i].button] != 0;
         if (d != down[i]) {
@@ -680,8 +686,8 @@ static int kind_of(const char *path)
 enum { AUTO_BOOT = 1, AUTO_LOADING, AUTO_DONE };
 static int game_kind;
 static const char *game_path;
-static const uint8_t *flash_tape, *flash_cart;  /* where the firmware maps them (save states) */
 static int auto_quiet;
+static int auto_key;                        /* the C= key held for FOUND: frames left */
 
 /* The load icon: a floppy while drive 8's light is on or its motor runs, a
    cassette while the tape moves, in the lower right corner over the border
@@ -790,13 +796,12 @@ static void autostart(void)
         /* fast tape: FOUND waits for the C= key (or 11 s) at $E4E0-$E4EA,
            which the console does not have -- pressed here */
         if (game_kind == KIND_TAPE && fast_tape) {
-            static int cbm_key_down;
             cbm_status_t st;
             cbm_get_status(&st);
-            if (!cbm_key_down && st.pc >= 0xE4E0 && st.pc <= 0xE4EA) {
+            if (!auto_key && st.pc >= 0xE4E0 && st.pc <= 0xE4EA) {
                 cbm_key(KEY_CBM, true);
-                cbm_key_down = 3;
-            } else if (cbm_key_down && --cbm_key_down == 0) {
+                auto_key = 3;
+            } else if (auto_key && --auto_key == 0) {
                 cbm_key(KEY_CBM, false);
             }
         }
@@ -941,57 +946,69 @@ static uint8_t *load_rom(const char *const *names, size_t size)
 
 /* ------------------------------------------------------ firmware callbacks */
 
-/* Save states (c64_state.c): the core's memory as it is between two frames.
-   A state is for this build and this game, and loaded only whole; then the
-   pointers into the firmware's memory are this session's again: the game's
-   path, the LCD's buffers (drawn whole), the sound (started again: the DMA
-   reads the ring and writes its tail, so it is stopped meanwhile) */
-static bool states;                         /* this build has them (c64_state_init) */
-
-static void state_ext(c64_state_ext_t *x)
+/* Save states (../src/state.c): the machine's values, none of this port's
+   memory. What the player has set since (the joystick's port, the view, the
+   fast loads) stays as it is, and the keys held when it was saved are let
+   go. The sound is stopped meanwhile, as the ring gets nothing, and started
+   again. A state that is not loaded says so on the screen: at power-on the
+   game starts afresh instead */
+static void state_front(cbm_state_t *s)     /* (CBM_STATE_FRONT: its version) */
 {
-    memset(x, 0, sizeof *x);
-    snprintf(x->game, sizeof x->game, "%s", ACTIVE_FILE ? ACTIVE_FILE->path : "");
-    x->tape = (uint32_t)(uintptr_t)flash_tape;
-    x->cart = (uint32_t)(uintptr_t)flash_cart;
+    uint32_t step = c64_autostart;
+    STATE(s, step);
+    c64_autostart = step;
+    STATE(s, auto_quiet);
+    STATE(s, auto_key);
+    STATE(s, disk_now_name);
+}
+
+static cbm_state_opts_t state_opts(void)
+{
+    return (cbm_state_opts_t){ .game = ACTIVE_FILE ? ACTIVE_FILE->path : "",
+                               .game_size = ACTIVE_FILE ? ACTIVE_FILE->size : 0,
+                               .front = state_front, .busy = wdog_refresh };
 }
 
 static bool save_state(const char *path)
 {
-    if (!states || c64_stage != ST_RUNNING) return false;
-    c64_state_ext_t x;
-    state_ext(&x);
+    if (c64_stage != ST_RUNNING) return false;
+    cbm_state_opts_t o = state_opts();
     audio_release();
     uint32_t t0 = HAL_GetTick();
-    bool ok = c64_state_save(path, &x);
+    bool ok = cbm_state_save(path, &o);
     c64_state_ms_save = HAL_GetTick() - t0;
+    printf("c64: state %s %s\n", ok ? "saved to" : "NOT saved to", path);
     audio_restart();
     return ok;
 }
 
 static bool load_state(const char *path)
 {
-    if (!states || (c64_stage != ST_RUNNING && c64_stage != ST_LOADED)) return false;
-    c64_state_ext_t x;
-    state_ext(&x);
-    uint32_t t0 = HAL_GetTick();
-    int r = c64_state_check(path, &x);
-    if (r != C64_STATE_OK) {
-        static const char *why[] = {"", "none", "damaged", "of another core build", "of another game"};
-        printf("c64: state %s not loaded: %s\n", path, why[r]);
-        return false;
-    }
-    const char *game_now = ACTIVE_FILE->path;
+    if (c64_stage != ST_RUNNING && c64_stage != ST_LOADED) return false;
+    static const char *const why[] = { "", "no file", "damaged file", "another version", "another game", "half read" };
+    cbm_state_opts_t o = state_opts();
     audio_release();
-    bool ok = c64_state_load(path);
-    /* the memory as saved: this session's pointers again */
-    game_path = game_now;
-    for (int i = 0; i < CBM_FRAME_SLOTS; i++) forget[i] = true;
-    c64_states_loaded++;
+    uint32_t t0 = HAL_GetTick();
+    int r = cbm_state_load(path, &o);
     c64_state_ms_load = HAL_GetTick() - t0;
-    if (!ok) fail("save state", "read failed half way");
+    if (r == CBM_STATE_FAILED) fail("save state", why[r]);  /* (the machine is not whole) */
+    if (r == CBM_STATE_OK) {
+        cbm_keys_release();
+        osk_reset();
+        input_anew = true;
+        still_frames = 0;
+        for (int i = 0; i < CBM_FRAME_SLOTS; i++) forget[i] = true;
+        c64_states_loaded++;
+    } else {
+        printf("c64: state %s not loaded: %s\n", path, why[r]);
+        if (r != CBM_STATE_NONE) {          /* (none: a game started at power-on, nothing saved) */
+            char s[41];
+            snprintf(s, sizeof s, "Save not loaded: %s", why[r]);
+            osk_toast_for(s, 4 * FRAME_HZ);
+        }
+    }
     audio_restart();
-    return true;
+    return r == CBM_STATE_OK;
 }
 
 static void core_shutdown(void)
@@ -1098,7 +1115,6 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
     lcd_set_refresh_rate(50);
     lcd_set_refresh_rate(50125);
     heap_setup();
-    states = c64_state_init();
     c64_stage = ST_HEAP;
 
     if (!ACTIVE_FILE || !ACTIVE_FILE->path[0]) fail("no game selected", NULL);
@@ -1140,7 +1156,6 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
         uint32_t size = ACTIVE_FILE->size;
         const uint8_t *tap = odroid_overlay_cache_file_in_flash(game_path, &size, false);
         if (!tap || !cbm_tape_insert_image(tap, size, game_path)) fail("cannot use the tape", game_path);
-        flash_tape = tap;
         fast_tape = odroid_settings_app_int32_get(FAST_KEY, C64_FAST_TAPE_DEFAULT) != 0;
     }
     if (game_kind == KIND_CART) {
@@ -1148,7 +1163,6 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
         uint32_t size = ACTIVE_FILE->size;
         const uint8_t *crt = odroid_overlay_cache_file_in_flash(game_path, &size, false);
         if (!crt || !cbm_cart_insert_image(crt, size, game_path)) fail("cannot use the cartridge", game_path);
-        flash_cart = crt;
     }
     c64_autostart = game_kind == KIND_CART ? AUTO_DONE : AUTO_BOOT;
     c64_stage = ST_LOADED;
@@ -1157,8 +1171,8 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
         c64_heap_stats(&s, &u, &p);
         printf("c64: %s, %u KB of %u KB in use\n", ACTIVE_FILE->name, (unsigned)(u >> 10), (unsigned)(s >> 10));
     }
-    /* "Resume": the state the firmware keeps for the slot, over the game
-       just made (the same allocations: the same regions) */
+    /* "Resume": the state the firmware keeps for the slot, into the game
+       just made */
     if (load) odroid_system_emu_load_state(save_slot);
 
     audio_restart();
@@ -1178,7 +1192,7 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
                 if (cmd == 3) load_at = c64_frames + 250;
             } else if (load_at && c64_frames >= load_at) {
                 load_at = 0;
-                load_state(PROBE_STATE);     /* (restores load_at as saved: 0) */
+                load_state(PROBE_STATE);
             }
         }
         common_emu_frame_loop();

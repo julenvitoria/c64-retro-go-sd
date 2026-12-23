@@ -129,6 +129,14 @@ static void set_mode(uint32_t m)
     hold_dir = 0;
 }
 
+void osk_reset(void)
+{
+    up_n = 0;
+    sticky = 0;
+    hold_dir = 0;
+    prev = ~0u;
+}
+
 void osk_init(const uint8_t *chargen)
 {
     font = chargen ? chargen + 0x800 : NULL;
@@ -148,13 +156,15 @@ bool osk_visible(void) { return osk_mode != MODE_OFF; }
 
 void osk_toggle(void) { set_mode(osk_mode == MODE_OFF ? MODE_KBD : MODE_OFF); }
 
-void osk_toast(const char *s)
+void osk_toast(const char *s) { osk_toast_for(s, 75); }
+
+void osk_toast_for(const char *s, int frames)
 {
     size_t n = strlen(s);
     if (n > sizeof toast - 1) n = sizeof toast - 1;
     memcpy(toast, s, n);
     toast[n] = 0;
-    toast_frames = 75;
+    toast_frames = (uint16_t)frames;
 }
 
 /* ----------------------------------------------------------------- drawing */

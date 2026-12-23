@@ -102,9 +102,9 @@ More: [Loading games](docs/loading.md).
   disk on the card a few seconds after the drive stops, and when you leave.
   Those saves stay through core updates.
 - **Save states**: save and load from the pause menu, and *Resume* (the game
-  is saved when the console powers off and goes on when you come back). A
-  state loads only into the same core version and the same game: after an
-  update, make a new one.
+  is saved when the console powers off and goes on when you come back). From
+  v0.1.7 on, a state goes on loading after an update of the core or of
+  Retro-Go SD; those made by v0.1.6 and older are refused, with a notice.
 
 ## Compatibility
 

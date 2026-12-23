@@ -28,11 +28,10 @@ NO_C128_OUT := $(if $(filter 1,$(NO_C128)),$(CBM)/c128.c $(CBM)/vdc.c)
 CORE_C_SOURCES := \
 c64_main.c \
 c64_heap.c \
-c64_state.c \
 osk.c \
 c64_libc.c \
 diskspace_cbm.c \
-../src/tape.c \
+../src/tape.c ../src/state.c \
 $(filter-out $(NO_C128_OUT),$(wildcard $(CBM)/*.c)) \
 $(EMU)/m6502/m6502.c $(EMU)/m6502/m6502_dbg.c \
 $(if $(filter 1,$(NO_C128)),no_c128.c,$(EMU)/z80/z80.c $(EMU)/z80/z80_dbg.c)
@@ -70,7 +69,7 @@ CORE_C_DEFS := \
 -DMAX_CHEAT_CODES=13 \
 -DGW_CORE_BRIDGE_DISABLE_SDK_MALLOC \
 -DEMUDBG_OFF \
--DCBM_FRAME_CROP -DCBM_LAZY_GCR -DCBM_CART_IN_PLACE -DCBM_TAPE -DCBM_NO_HOST_DIAG \
+-DCBM_FRAME_CROP -DCBM_LAZY_GCR -DCBM_CART_IN_PLACE -DCBM_TAPE -DCBM_STATE -DCBM_NO_HOST_DIAG \
 -DCBM_SID_EVENTS=2048 -DCBM_EJECT_BEFORE_LOAD -DCBM_IEC_EXACT \
 -DCONFIG_Z80_TIMING_TSTATES=1 -DCONFIG_Z80_READ_SPECIAL=1 \
 -DNDEBUG \

@@ -18,10 +18,13 @@ against [VICE](https://vice-emu.sourceforge.io).
 - **Sound:** the SID at 31200 Hz, at its own pitch: the resampler follows
   the sound's clock against the panel's.
 - **Speed:** a PAL C64, 50.125 frames a second.
-- **Save states:** a state is the core's memory as it is, but for its heap's
-  free space (160-380 KB; on the console a cartridge game's saves in under a
-  second). So it loads only into the same core build and game: a new core
-  does not load the states of an older one.
+- **Save states:** a state is the machine's values one by one, module by module
+  (`src/state.c`): no addresses and none of the core's own memory, so it
+  loads under any firmware and in later versions of the core, and the PC's
+  runner loads the console's. About 70 KB; 260 KB with a disk, 430 KB with a
+  double-sided one, 90 KB with a .G64. It holds the disk as the drive had it,
+  and is for its own game only. A state of v0.1.6 or older (the core's memory
+  as it was) is refused.
 - **Not yet:** saving to tape, the C128.
 
 ## Building
@@ -46,6 +49,7 @@ and the console core, not the tests.
   time (252 KB less for a D64), the 320 x 240 frame drawn straight into the
   LCD, cartridges read in place, the datasette's hooks.
 - [`src/tape.c`](../src/tape.c): the datasette, written for this core.
+- [`src/state.c`](../src/state.c): the save states' file, written for this core.
 - [`port/`](../port): the console side -- screen, sound, buttons, the heap,
   autostart, the load icon.
 - [`tests/regress.py`](../tests/regress.py): what `make test` runs.

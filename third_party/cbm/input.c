@@ -106,7 +106,7 @@ static void set_key(int key, bool down)
  */
 static char s_type[TYPE_MAX];
 static uint32_t s_type_in, s_type_out;
-static int s_type_frame;
+static int s_type_frame, s_type_hold;   /* (a key's frames down) */
 
 int cbm_ascii_key(char c, bool *shift)
 {
@@ -179,19 +179,18 @@ static void type_frame(void)
     /* CP/M on the C128 scans one row an interrupt: longer there (chosen
      * once a key: the CPUs take turns)
      */
-    static int hold;
     if (phase == 0) {
-        hold = c128_z80_active() ? 8 : 2;
+        s_type_hold = c128_z80_active() ? 8 : 2;
     }
     if (phase == 0) {
         if (shift) {
             set_key(KEY_LSHIFT, true);
         }
         set_key(key, true);
-    } else if (phase == hold) {
+    } else if (phase == s_type_hold) {
         set_key(key, false);
         set_key(KEY_LSHIFT, false);
-    } else if (phase >= hold * 2) {
+    } else if (phase >= s_type_hold * 2) {
         type_next();
     }
 }
@@ -281,3 +280,57 @@ void input_reset(void)
     memset(in.row, 0, sizeof(in.row));
     in.restore = false;
 }
+
+#ifdef CBM_STATE
+/* ---- Save states (state.c) ---- */
+
+void input_state(cbm_state_t *s)
+{
+    STATE(s, in.row);
+    STATE(s, in.restore);
+    STATE(s, in.caps);
+    STATE(s, in.d40_80);
+    STATE(s, in.joy);
+    STATE(s, s_type_frame);
+    STATE(s, s_type_hold);
+    /* the text still to type, and the events still to take */
+    uint32_t text = s_type_in - s_type_out, events = s_head - s_tail;
+    uint32_t text_at = state_loading(s) ? 0 : s_type_out, event_at = state_loading(s) ? 0 : s_tail;
+    STATE(s, text);
+    STATE(s, events);
+    if (text > TYPE_MAX || events > QUEUE_SIZE) {
+        state_fail(s);
+        return;
+    }
+    for (uint32_t i = 0; i < text; i++) {
+        STATE(s, s_type[(text_at + i) % TYPE_MAX]);
+    }
+    for (uint32_t i = 0; i < events; i++) {
+        input_event_t *e = &s_queue[(event_at + i) % QUEUE_SIZE];
+        STATE(s, e->type);
+        STATE(s, e->code);
+        STATE(s, e->value);
+    }
+    if (state_loading(s)) {
+        s_type_out = s_tail = 0;
+        s_type_in = text;
+        s_head = events;
+    }
+}
+
+void cbm_keys_release(void)
+{
+    memset(in.row, 0, sizeof(in.row));
+    memset(in.joy, 0, sizeof(in.joy));
+    in.restore = false;
+    s_tail = s_head;
+    if (cbm_typing() && s_type_frame > 0 && s_type_frame <= s_type_hold) {
+        bool shift;
+        int key = cbm_ascii_key(s_type[s_type_out % TYPE_MAX], &shift);
+        set_key(key, true);
+        if (shift) {
+            set_key(KEY_LSHIFT, true);
+        }
+    }
+}
+#endif

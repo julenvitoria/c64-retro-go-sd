@@ -191,4 +191,21 @@ void cbm_tape_status(cbm_tape_status_t *s)
     s->size = t.size;
 }
 
+#ifdef CBM_STATE
+/* Its image is the session's: the same tape, in where the state goes */
+void tape_state(cbm_state_t *s)
+{
+    uint32_t size = t.data ? t.size : 0;
+    STATE(s, size);
+    if (size != (t.data ? t.size : 0)) {
+        state_fail(s);
+    }
+    STATE(s, t.pos);
+    STATE(s, t.play);
+    STATE(s, t.motor);
+    STATE(s, t.next);
+    STATE(s, t.left);
+}
+#endif
+
 #endif /* CBM_TAPE */

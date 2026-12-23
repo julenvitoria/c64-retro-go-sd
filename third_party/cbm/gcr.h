@@ -5,6 +5,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "cbm.h"
 
 #define GCR_HALF_TRACKS     84          /* per side: tracks 1-42 and the halves between */
 
@@ -42,6 +43,9 @@ void gcr_free(gcr_disk_t *d);
 bool gcr_dirty(const gcr_disk_t *d);
 bool gcr_flush(gcr_disk_t *d, uint32_t *sectors_written);
 bool gcr_create(const char *path, bool d71, const char *name);
+#ifdef CBM_STATE
+void gcr_state(cbm_state_t *s, gcr_disk_t *d);
+#endif
 /* A sector's 256 bytes as the head reads them from the GCR now (tracks
  * 1-70: a D71's side 2 is 36-70; a G64's 1-42); false if its header or
  * data block isn't found or is bad
