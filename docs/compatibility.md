@@ -71,6 +71,9 @@ goes on and the file is left as it was.
 
 The same v0.1.7 on the console with a newer Retro-Go SD (v2.0.0-rc2-8):
 Summer Games saved and loaded from Retro-Go's menu in the middle of its disk
-load, then finished loading and ran at 50 frames a second. With the official
+load, then finished loading and ran at 50 frames a second. ZYRON's tape the
+same, in the middle of its load; Fleet Foot (cartridge) saved and loaded; and
+"Power off" in Bapple-Ships, opened from the list, then POWER: the same
+screen, dot for dot. With the official
 v2.0.0-rc2 it was checked in the emulator only (gwemu): the list, the menu,
 saving and loading.

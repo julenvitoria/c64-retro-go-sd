@@ -77,6 +77,9 @@ estaba.
 
 La misma v0.1.7 en la consola con un Retro-Go SD más nuevo (v2.0.0-rc2-8):
 Summer Games se guardó y se cargó desde el menú de Retro-Go en plena carga del
-disco; después terminó de cargar y fue a 50 fotogramas por segundo. Con la
+disco; después terminó de cargar y fue a 50 fotogramas por segundo. La cinta
+de ZYRON, igual, a media carga; Fleet Foot (cartucho) guardó y cargó; y
+«Power off» en Bapple-Ships, abierto desde la lista, y luego POWER: la misma
+pantalla, punto por punto. Con la
 v2.0.0-rc2 oficial solo se ha probado en el emulador (gwemu): la lista, el
 menú, guardar y cargar.
