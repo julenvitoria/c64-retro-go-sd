@@ -60,3 +60,11 @@ again on the console: the same speeds, the loads as fast as before.
 
 v0.1.5 (2026-12-20, the floppy icon redrawn): the same two again, at the same
 speeds. v0.1.6 (the same emulation, built by GitHub): the same again.
+
+v0.1.7 (2026-12-23, the new save states): on the console, Summer Games and
+ZYRON's tape at the same speeds. Saving and loading from Retro-Go's menu: a
+disk (Summer Games, 522 ms to save and 332 ms to load), a tape (ZYRON, 141
+and 90 ms) and a cartridge (Fleet Foot, 141 and 91 ms). "Power off" in Atom
+Heart, opened from the list, then POWER: the game goes on where it was, and
+saves and loads again. A v0.1.6 state is refused with the notice, the game
+goes on and the file is left as it was.

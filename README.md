@@ -12,7 +12,7 @@ machine.
 
 No games and no Commodore ROMs are included: bring your own.
 
-## Current version: v0.1.6
+## Current version: v0.1.7
 
 Download `c64.bin` from the
 [latest release](https://github.com/julenvitoria/c64-retro-go-sd/releases/latest).

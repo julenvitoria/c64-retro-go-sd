@@ -65,3 +65,12 @@ de rápidas que antes.
 
 v0.1.5 (20-12-2026, el disquete del icono redibujado): las mismas dos, a las
 mismas velocidades. v0.1.6 (la misma emulación, compilada por GitHub): igual.
+
+v0.1.7 (23-12-2026, los estados guardados nuevos): en la consola, Summer
+Games y la cinta de ZYRON van a las mismas velocidades. Guardar y cargar desde
+el menú de Retro-Go: un disco (Summer Games, 522 ms al guardar y 332 ms al
+cargar), una cinta (ZYRON, 141 y 90 ms) y un cartucho (Fleet Foot, 141 y
+91 ms). «Power off» en Atom Heart, abierto desde la lista, y luego POWER: la
+partida sigue donde estaba, y vuelve a guardar y cargar. Un estado de la
+v0.1.6 se rechaza con el aviso, el juego sigue y el archivo se queda como
+estaba.
