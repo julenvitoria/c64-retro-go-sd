@@ -42,17 +42,17 @@ the game runs at its own speed with its sound. On at first; **Fast tape** in
 the pause menu turns it off (kept). Turned off, a tape takes as long as it
 did, with its loader's music.
 
-Times to the title or play on the console with Fast tape on (turned off,
-they go from under 3 minutes for Little Sara Sister to 11 for The Great
-Escape):
+Times on the console with Fast tape on, from the C64's start until the tape
+has loaded (turned off, they go from under 3 minutes for Little Sara Sister
+to 11 for The Great Escape):
 
 | Tape | Fast tape on |
 |---|---|
-| Little Sara Sister | 42 s |
-| ZYRON | 45 s |
-| Tai-Pan | 133 s |
-| V | 140 s |
-| The Great Escape | 240 s |
+| Little Sara Sister | 25 s |
+| ZYRON | 30 s |
+| Tai-Pan | 91 s |
+| V | 115 s |
+| The Great Escape | 160 s |
 
 ## Speed, for the other loads
 

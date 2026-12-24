@@ -12,7 +12,7 @@ protecciones funcionan como en la máquina.
 
 No incluye juegos ni las ROM de Commodore: pon los tuyos.
 
-## Versión actual: v0.1.7
+## Versión actual: v0.1.8
 
 Descarga `c64.bin` de la
 [última versión publicada](https://github.com/julenvitoria/c64-retro-go-sd/releases/latest).
@@ -97,7 +97,7 @@ Todos los detalles: [Controles y menús](docs/controls.es.md).
   menú de pausa lo quita.
 - **Fast disk** y **Fast tape** (los dos activados al principio) hacen que el
   C64 vaya todo lo rápido que puede la consola mientras carga: una cinta que
-  tardaba 11 minutos tarda unos 4. Con *Fast tape* una cinta carga sin
+  tardaba 11 minutos tarda menos de 3. Con *Fast tape* una cinta carga sin
   sonido: quítalo para oír su cargador. Un cargador de disco con música o
   imágenes en movimiento va a la velocidad de la máquina, salvo que la subas:
   una *Speed* por encima de 1x acelera también esos.

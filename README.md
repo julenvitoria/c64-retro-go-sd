@@ -12,7 +12,7 @@ machine.
 
 No games and no Commodore ROMs are included: bring your own.
 
-## Current version: v0.1.7
+## Current version: v0.1.8
 
 Download `c64.bin` from the
 [latest release](https://github.com/julenvitoria/c64-retro-go-sd/releases/latest).
@@ -93,7 +93,7 @@ All the details: [Controls and menus](docs/controls.md).
 - A small **floppy** shows in the lower right corner while a disk loads, and
   a **cassette** while a tape moves. *Load icon* in the pause menu hides it.
 - **Fast disk** and **Fast tape** (both on at first) run the C64 as fast as
-  the console can while it loads: a tape that took 11 minutes takes about 4.
+  the console can while it loads: a tape that took 11 minutes takes under 3.
   With *Fast tape* a tape loads without sound: turn it off to hear its
   loader. A disk's loader with music or moving pictures keeps the machine's
   speed, unless you raise it: a *Speed* over 1x hurries those too.

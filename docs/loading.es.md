@@ -45,17 +45,17 @@ vez cargado, el juego va a su velocidad y con su sonido. Activado al
 principio; **Fast tape** en el menú de pausa lo quita (se recuerda).
 Desactivado, una cinta tarda lo que tardaba, con la música de su cargador.
 
-Tiempos hasta el título o la partida en la consola con Fast tape activado
-(desactivado, van de menos de 3 minutos con Little Sara Sister a 11 con The
-Great Escape):
+Tiempos en la consola con Fast tape activado, desde que arranca el C64 hasta
+que la cinta ha cargado (desactivado, van de menos de 3 minutos con Little
+Sara Sister a 11 con The Great Escape):
 
 | Cinta | Fast tape activado |
 |---|---|
-| Little Sara Sister | 42 s |
-| ZYRON | 45 s |
-| Tai-Pan | 133 s |
-| V | 140 s |
-| The Great Escape | 240 s |
+| Little Sara Sister | 25 s |
+| ZYRON | 30 s |
+| Tai-Pan | 91 s |
+| V | 115 s |
+| The Great Escape | 160 s |
 
 ## Speed, para las demás cargas
 

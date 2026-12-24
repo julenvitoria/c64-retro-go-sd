@@ -77,3 +77,24 @@ same, in the middle of its load; Fleet Foot (cartridge) saved and loaded; and
 screen, dot for dot. With the official
 v2.0.0-rc2 it was checked in the emulator only (gwemu): the list, the menu,
 saving and loading.
+
+v0.1.8 (2026-12-24, Speed and faster loads), on the console at volume 0.
+Speeds from 0.5x to 3x: Robocop 2, Mayhem in Monsterland, Prince of Persia,
+ZYRON, Fleet Foot, Swarm, Sunrush and Vexor keep each one tried, 3x with 50
+pictures a second; Shadow of the Beast gets to 2.8x, Turrican II to 2.1x,
+Last Ninja (loading, with its music) to 2x and the demo Edge of Disgrace to
+1.1x to 1.4x, with 27 to 35 pictures a second. No sound gap at any of them,
+nor with the speed changed over and over in a game (Robocop 2) and in the
+middle of a disk's and a tape's load (Turrican II, ZYRON).
+
+Loads at 1x, v0.1.7 and v0.1.8, from the C64's start to the same frame of the
+C64: Maniac Mansion 29.8 and 21.1 s, Summer Games 63.3 and 49.8 s, Turrican
+II 57.9 and 45.5 s, and Last Ninja, whose loader has music, 56.0 and 54.1 s
+(34.9 s at 2x). Until the tape has loaded: ZYRON 37.9 and 30.4 s, Little Sara
+Sister 37.0 and 24.9 s; v0.1.8 only, Tai-Pan 91 s, V 115 s and The Great
+Escape 160 s.
+
+States saved and loaded at 3x (Robocop 2) and in the middle of a tape's load
+(ZYRON) and of a disk's (Maniac Mansion), which then loaded to the end. Speed
+in the pause menu, PAUSE/SET + TIME, and 1x while the keyboard is open: as
+they should be.

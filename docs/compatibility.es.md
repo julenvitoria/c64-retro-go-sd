@@ -83,3 +83,25 @@ de ZYRON, igual, a media carga; Fleet Foot (cartucho) guardó y cargó; y
 pantalla, punto por punto. Con la
 v2.0.0-rc2 oficial solo se ha probado en el emulador (gwemu): la lista, el
 menú, guardar y cargar.
+
+v0.1.8 (24-12-2026, la opción Speed y cargas más rápidas), en la consola a
+volumen 0. Velocidades de 0.5x a 3x: Robocop 2, Mayhem in Monsterland, Prince
+of Persia, ZYRON, Fleet Foot, Swarm, Sunrush y Vexor mantienen todas las
+probadas, 3x con 50 imágenes por segundo; Shadow of the Beast llega a 2.8x,
+Turrican II a 2.1x, Last Ninja (cargando, con su música) a 2x y la demo Edge
+of Disgrace a entre 1.1x y 1.4x, con 27 a 35 imágenes por segundo. Ni un
+corte de sonido en ninguna, ni cambiando de velocidad una y otra vez en un
+juego (Robocop 2) y en plena carga de un disco y de una cinta (Turrican II,
+ZYRON).
+
+Cargas a 1x, v0.1.7 y v0.1.8, desde el arranque del C64 hasta el mismo
+fotograma del C64: Maniac Mansion 29,8 y 21,1 s, Summer Games 63,3 y 49,8 s,
+Turrican II 57,9 y 45,5 s, y Last Ninja, cuyo cargador tiene música, 56,0 y
+54,1 s (34,9 s a 2x). Hasta que la cinta ha cargado: ZYRON 37,9 y 30,4 s,
+Little Sara Sister 37,0 y 24,9 s; solo con la v0.1.8, Tai-Pan 91 s, V 115 s y
+The Great Escape 160 s.
+
+Estados guardados y cargados a 3x (Robocop 2) y en plena carga de una cinta
+(ZYRON) y de un disco (Maniac Mansion), que después cargaron hasta el final.
+Speed en el menú de pausa, PAUSE/SET + TIME, y 1x con el teclado abierto:
+como deben.
