@@ -37,9 +37,10 @@ border above and below the picture, so the game stays in view.
 to the speed it last brought you back from, and back, without the menu. The
 sound goes with it, lower or higher, as a tape does. When a game is too heavy
 for the speed chosen, it runs as fast as the console can. While the on-screen
-keyboard is open it runs at 1x at most, so that each press types its key once
-(a load that Fast disk or Fast tape speeds up goes on as fast). A game always
-starts at 1x. For loads, see [Loading games](loading.md).
+keyboard is open it runs at 1x at most, so that each press types its key
+once. A disk's load does too: close the keyboard once you have typed (a tape
+that Fast tape speeds up goes on as fast). A game always starts at 1x. For
+loads, see [Loading games](loading.md).
 
 Besides Retro-Go's own options:
 

@@ -22,10 +22,10 @@ contra el original en el PC, y sus tiempos contra
 - **Velocidad:** un C64 PAL, 50,125 fotogramas por segundo. A otra *Speed*, o
   en una carga que aceleran Fast disk o Fast tape
   ([`port/speed.h`](../port/speed.h)), cada refresco del panel vale tantos
-  fotogramas del C64: uno se dibuja, y de los demás solo se calcula lo que la
-  máquina puede notar (los choques de sprites, no los píxeles), así que 2x
-  cuesta menos del doble que 1x. Las muestras del SID suenan a la velocidad
-  que se alcanza.
+  fotogramas del C64: como mucho se dibuja uno, y de los demás solo se calcula
+  lo que la máquina puede notar (los choques de sprites, no los píxeles), así
+  que 2x cuesta menos del doble que 1x. Las muestras del SID suenan a la
+  velocidad que se alcanza.
 - **Estados guardados:** un estado son los valores de la máquina uno a uno,
   módulo a módulo (`src/state.c`): sin direcciones y sin nada de la memoria
   propia del núcleo, así que carga con cualquier firmware y en versiones
@@ -56,9 +56,10 @@ compila con `make runners` y el núcleo de la consola, sin las pruebas.
   tras defines apagados por defecto -- los discos pista a pista (252 KB menos
   por D64), la imagen de 320 x 240 dibujada directamente en la pantalla, los
   cartuchos leídos en su sitio, los enganches del datasette -- y algunos
-  arreglos en todas las compilaciones: fotogramas de 19.656 ciclos exactos,
-  la línea de barrido leída al final de una línea, los sprites en el borde y
-  la comprobación de las líneas ya dibujadas.
+  cambios en todas las compilaciones: fotogramas de 19.656 ciclos exactos, la
+  línea de barrido leída al final de una línea, los sprites en el borde, la
+  comprobación de las líneas ya dibujadas y los sprites dibujados de cuatro
+  en cuatro píxeles.
 - [`src/tape.c`](../src/tape.c): el datasette, escrito para este núcleo.
 - [`src/state.c`](../src/state.c): el archivo de los estados guardados, escrito para este núcleo.
 - [`port/`](../port): la parte de la consola -- pantalla, sonido, botones,

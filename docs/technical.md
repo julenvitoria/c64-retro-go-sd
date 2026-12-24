@@ -20,9 +20,9 @@ against [VICE](https://vice-emu.sourceforge.io).
 - **Speed:** a PAL C64, 50.125 frames a second. At another *Speed*, or in a
   load that Fast disk or Fast tape hurries
   ([`port/speed.h`](../port/speed.h)), each refresh of the panel is worth so
-  many C64 frames: one of them is drawn, and the others only worked out as
-  far as the machine can tell (sprite collisions, not pixels), so 2x costs
-  less than twice 1x. The SID's samples are played at the speed reached.
+  many C64 frames: one of them at most is drawn, and the others only worked
+  out as far as the machine can tell (sprite collisions, not pixels), so 2x
+  costs less than twice 1x. The SID's samples are played at the speed reached.
 - **Save states:** a state is the machine's values one by one, module by module
   (`src/state.c`): no addresses and none of the core's own memory, so it
   loads under any firmware and in later versions of the core, and the PC's
@@ -52,9 +52,10 @@ and the console core, not the tests.
   plus [`patches/cbm-console.patch`](../patches/cbm-console.patch): most of
   it behind defines that are off by default -- disks made a track at a time
   (252 KB less for a D64), the 320 x 240 frame drawn straight into the LCD,
-  cartridges read in place, the datasette's hooks -- and some fixes in every
-  build: frames exactly 19,656 cycles apart, the raster line read at a line's
-  end, sprites in the border, the check for lines already drawn.
+  cartridges read in place, the datasette's hooks -- and some changes in
+  every build: frames exactly 19,656 cycles apart, the raster line read at a
+  line's end, sprites in the border, the check for lines already drawn, and
+  sprites drawn four pixels at a time.
 - [`src/tape.c`](../src/tape.c): the datasette, written for this core.
 - [`src/state.c`](../src/state.c): the save states' file, written for this core.
 - [`port/`](../port): the console side -- screen, sound, buttons, the heap,

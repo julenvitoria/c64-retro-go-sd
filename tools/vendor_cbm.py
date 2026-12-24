@@ -57,6 +57,8 @@ patches/cbm-console.patch:
   Robocop 2). The key takes the colour registers' low four bits: the
   others, which a loader's INC $D020 leaves set, hid a change of the next
   colour (the background's) until the line was drawn for another reason.
+- vic.c: sprites drawn, and their collisions found, by masks, four pixels a
+  word, instead of a pixel at a time: the same pixels, $D01E and $D01F.
 - CBM_CART_IN_PLACE: a .CRT's banks read where the file is (pointers into
   it: cbm_cart_insert_image() takes a console's file mapped from flash;
   cbm_cart_insert() keeps the file it read) instead of copied into 64

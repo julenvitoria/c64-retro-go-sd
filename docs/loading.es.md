@@ -31,11 +31,12 @@ el juego aún carga puede dejarlo atascado. Mira
 
 Mientras la unidad carga con la pantalla quieta y en silencio (LOADING, una
 pantalla vacía, una imagen fija), el C64 va todo lo rápido que puede la
-consola, y solo se dibujan unos pocos de sus fotogramas. Un cargador con
-música o imágenes en movimiento, o una demo que carga mientras se ve, va a la
-velocidad de la máquina. El arranque del C64 y la espera antes del `RUN`,
-hasta que para la unidad, pasan igual de rápido. Activado al principio;
-**Fast disk** en el menú de pausa lo quita (se recuerda).
+consola, y solo se dibujan unos pocos de sus fotogramas. Su arranque y la
+espera antes del `RUN`, hasta que para la unidad, pasan igual de rápido. Un
+cargador con música o imágenes en movimiento, o una demo que carga mientras
+se ve, va a la velocidad de la máquina, y también cualquier carga mientras el
+teclado en pantalla esté abierto. Activado al principio; **Fast disk** en el
+menú de pausa lo quita (se recuerda).
 
 ## Fast tape (carga rápida de cinta)
 

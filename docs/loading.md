@@ -29,10 +29,11 @@ is still loading can leave it stuck. See [Controls and menus](controls.md).
 
 While the drive loads at a still, silent screen (LOADING, a blank screen, a
 still picture), the C64 runs as fast as the console can, only a few of its
-frames drawn. A loader with music or moving pictures, or a demo that loads as
-it plays, keeps the machine's speed. The C64's own start and the wait before
-`RUN`, for the drive to stop, pass as fast. On at first; **Fast disk** in the
-pause menu turns it off (kept).
+frames drawn. Its own start and the wait before `RUN`, for the drive to stop,
+go by as fast. A loader with music or moving pictures, or a demo that loads
+as it plays, keeps the machine's speed, and so does a load while the
+on-screen keyboard is open. On at first; **Fast disk** in the pause menu
+turns it off (kept).
 
 ## Fast tape
 
