@@ -33,6 +33,13 @@ time, cartridges read in place. Both run the same scripts and must agree:
   every frame, and the D64 written in the end. A state cut short, changed
   or of an unknown format must be refused and the machine left as it was.
 
+- lines skipped (the console's build only): a line is not drawn where the
+  buffer already holds it, told by sums. Single points that jump 256 pixels
+  from many places, a background that changes with the border's other four
+  bits set, and colour memory written without end, against every line drawn
+  anew: the same pictures.
+
+The parts run at the same time, one for each CPU, each in its own folder.
 Run scratch goes in build/run/regress and is deleted unless --keep.
 """
 import argparse
@@ -41,6 +48,7 @@ import os
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 FULL = os.path.join(ROOT, "build", "cbm_host")
@@ -74,6 +82,20 @@ DISK = [
 DISK_SHOTS = [1000, 1800, 3200]
 
 CART_SHOTS = [100, 201, 302]
+
+STARS = [
+    "150 type 10 fori=0to62:poke832+i,0:next:poke832,128:poke835,64:poke838,32:poke841,16\\n",
+    "300 type 20 poke2040,13:poke53281,0:poke53248,40:poke53249,200:poke53269,1\\n",
+    "450 type 30 fora=0to1:poke53264,a:fori=0to30:next:next:x=(x+4)and31\\n",
+    "600 type 40 poke53248,40+x:goto30\\n",
+    "650 type run\\n",         # (read as the C64 reads its keys: the program runs from about 1450)
+]
+
+BORDER = [
+    "150 type 10 poke53280,240:poke53281,0\\n",
+    "300 type 20 fori=1to60:next:poke53281,1:fori=1to60:next:poke53281,0:goto20\\n",
+    "650 type run\\n",
+]
 
 # TAP pulse lengths (cycles / 8) of the KERNAL's format: short, medium, long
 S, M, L = 0x30, 0x42, 0x56
@@ -162,14 +184,8 @@ def same_frame(full_shot, crop_shot):
 
 
 def compare(name, full, crop):
-    bad = 0
-    for f in sorted(full):
-        why = same_frame(full[f], crop[f])
-        if why:
-            print(f"  {name} frame {f}: {why}")
-            bad += 1
-    print(f"{name}: {'OK' if not bad else 'FAILED'} ({len(full)} frames)")
-    return bad == 0
+    bad = [f"  {name} frame {f}: {why}" for f in sorted(full) if (why := same_frame(full[f], crop[f]))]
+    return bad + [f"{name}: {'OK' if not bad else 'FAILED'} ({len(full)} frames)"]
 
 
 def crt(chips):
@@ -201,7 +217,19 @@ def carts():
     # 16 KB: SEI; JMP $A000 -- at $A000: loop: INC $D020; INC $D021; JMP loop
     b = roml(0x8009) + bytes([0x78, 0x4C, 0x00, 0xA0])
     hi = bytes([0xEE, 0x20, 0xD0, 0xEE, 0x21, 0xD0, 0x4C, 0x00, 0xA0])
-    return {"cart8k": crt([(0x8000, bytes(a))]), "cart16k": crt([(0x8000, bytes(b)), (0xA000, hi)])}
+    # 8 KB: a screen of $A0 (solid squares), and its colours changed without
+    # end, in order, to a 16 bit shift register's: lines told by them alone
+    c = [0x78, 0xA9, 0x37, 0x85, 0x01, 0xA9, 0x2F, 0x85, 0x00,             # SEI; $01 = $37; $00 = $2F
+         0xA9, 0x1B, 0x8D, 0x11, 0xD0, 0xA9, 0xC8, 0x8D, 0x16, 0xD0, 0xA9, 0x15, 0x8D, 0x18, 0xD0,
+         0xA9, 0x01, 0x85, 0x02, 0x85, 0x03, 0xA2, 0x00, 0xA9, 0xA0,
+         0x9D, 0x00, 0x04, 0x9D, 0x00, 0x05, 0x9D, 0x00, 0x06, 0x9D, 0x00, 0x07, 0xE8, 0xD0, 0xF1]
+    loop = 0x8009 + len(c)
+    for page in (0xD8, 0xD9, 0xDA, 0xDB):
+        c += [0x46, 0x03, 0x66, 0x02, 0x90, 0x06, 0xA5, 0x03, 0x49, 0xB4, 0x85, 0x03,  # LSR 3; ROR 2; BCC; 3 ^= $B4
+              0xA5, 0x02, 0x9D, 0x00, page]
+    c += [0xE8, 0x4C, loop & 255, loop >> 8]
+    return {"cart8k": crt([(0x8000, bytes(a))]), "cart16k": crt([(0x8000, bytes(b)), (0xA000, hi)]),
+            "colours": crt([(0x8000, bytes(roml(0x8009) + bytes(c)))])}
 
 
 def hashes(tag, lines, frames, env):
@@ -217,50 +245,104 @@ def hashes(tag, lines, frames, env):
     return [line.split()[1:] for line in open(os.path.join(d, "hash"))], out
 
 
-def states():
-    disk = [(int(x.split(" ", 1)[0]), x.split(" ", 1)[1]) for x in DISK]
-    tape = [(150, "type load\\n"), (150, "tape play"), (3300, "type run\\n")]
-    ok = True
+def script(lines):
+    return [(int(x.split(" ", 1)[0]), x.split(" ", 1)[1].rstrip("\n")) for x in lines]
+
+
+def state_game(name):
+    """states of the disk's run, the tape's or a cartridge's"""
     # (330, 1980: SAVE writing; 153: typing LOAD; 1100: loading)
-    for name, lines, points, frames in (("disk", disk, (330, 1100, 1980), 2600), ("tape", tape, (153, 1500), 3400),
-                                        ("cart8k", [], (77,), 300)):
-        path = os.path.join(WORK, {"disk": "state.d64", "tape": "test.tap"}.get(name, name + ".crt"))
-        env = {{"disk": "CBM_DISK8", "tape": "CBM_TAPE"}.get(name, "CBM_CART"): path}
-        if name == "disk":
-            run(CROP, [], [], 1, "blank", {"CBM_NEWDISK": path})
-            blank = open(path, "rb").read()
-        state = os.path.join(WORK, f"{name}.state")
-        whole, out = hashes(f"state-{name}", lines + [(p, f"save {state}{p}") for p in points], frames, env)
-        after = open(path, "rb").read()
-        bad = []
-        for p in points:
-            if name == "disk":              # (the runner writes it back at its end: blank when saved)
-                open(path, "wb").write(blank)
-            part, out = hashes(f"state-{name}-{p}", [(3, f"load {state}{p}")] +
-                               [(f - p + 3, c) for f, c in lines if f >= p], frames - p + 3, env)
-            if "load 0" not in out or part[3:] != whole[p:]:
-                bad.append(f"{p}: {out.strip()[-40:]}")
-            elif open(path, "rb").read() != after:
-                bad.append(f"{p}: another D64")
-        print(f"states, {name}: {'OK' if not bad else 'FAILED ' + ', '.join(bad)} ({len(points)})")
-        ok &= not bad
-    good = open(state + "77", "rb").read()
+    lines, points, frames = {
+        "disk": (script(DISK), (330, 1100, 1980), 2600),
+        "tape": ([(150, "type load\\n"), (150, "tape play"), (3300, "type run\\n")], (153, 1500), 3400),
+        "cart8k": ([], (77,), 300)}[name]
+    path = os.path.join(WORK, {"disk": "state.d64", "tape": "test.tap"}.get(name, name + ".crt"))
+    env = {{"disk": "CBM_DISK8", "tape": "CBM_TAPE"}.get(name, "CBM_CART"): path}
+    if name == "disk":
+        run(CROP, [], [], 1, "blank", {"CBM_NEWDISK": path})
+        blank = open(path, "rb").read()
+    state = os.path.join(WORK, f"{name}.state")
+    whole, out = hashes(f"state-{name}", lines + [(p, f"save {state}{p}") for p in points], frames, env)
+    after = open(path, "rb").read()
+    bad = []
+    if len({w[0] for w in whole}) < frames:     # (the clock alone makes every frame's machine another)
+        bad.append("the machine's sum stays the same")
+    for p in points:
+        if name == "disk":              # (the runner writes it back at its end: blank when saved)
+            open(path, "wb").write(blank)
+        part, out = hashes(f"state-{name}-{p}", [(3, f"load {state}{p}")] +
+                           [(f - p + 3, c) for f, c in lines if f >= p], frames - p + 3, env)
+        if "load 0" not in out or part[3:] != whole[p:]:
+            bad.append(f"{p}: {out.strip()[-40:]}")
+        elif open(path, "rb").read() != after:
+            bad.append(f"{p}: another D64")
+    return [f"states, {name}: {'OK' if not bad else 'FAILED ' + ', '.join(bad)} ({len(points)})"]
+
+
+def state_refused():
+    env = {"CBM_CART": os.path.join(WORK, "cart8k.crt")}
+    state = os.path.join(WORK, "refused.state")
+    hashes("state-good", [(77, f"save {state}")], 80, env)
+    good = open(state, "rb").read()
     flipped = bytearray(good)
     flipped[len(good) // 2] ^= 1
     wrong = {"cut": (good[:-5], 2), "changed": (bytes(flipped), 2), "empty": (b"", 2),
              "older": (good[:8] + b"\2" + good[9:], 3)}
-    env = {"CBM_CART": os.path.join(WORK, "cart8k.crt")}
     plain, out = hashes("state-plain", [], 60, env)
-    refused = True
+    said = []
     for what, (data, code) in wrong.items():
         p = os.path.join(WORK, "wrong." + what)
         open(p, "wb").write(data)
         got, out = hashes("state-" + what, [(30, "load " + p)], 60, env)
         if f"load {code}" not in out or got != plain:
-            print(f"states, {what}: FAILED ({out.strip()[-40:]})")
-            refused = False
-    print("states refused: " + ("OK" if refused else "FAILED"))
-    return ok and refused
+            said.append(f"states, {what}: FAILED ({out.strip()[-40:]})")
+    return said + ["states refused: " + ("OK" if not said else "FAILED")]
+
+
+def skipped(name):
+    lines, frames, least = {"points": (STARS, 2400, 16), "border": (BORDER, 1400, 2), "colours": ([], 2400, 700)}[name]
+    env = {"CBM_HASH_STATE": "0"}
+    if name == "colours":
+        env["CBM_CART"] = os.path.join(WORK, "colours.crt")
+    skip, out = hashes(f"skip-{name}", script(lines), frames, env)
+    drawn, out = hashes(f"drawn-{name}", script(lines), frames, dict(env, CBM_REDRAW="1"))
+    bad = [f for f in range(frames) if skip[f][1] != drawn[f][1]]
+    moved = len({w[1] for w in drawn[frames * 2 // 3:]})
+    ok = not bad and moved >= least
+    return [f"lines skipped, {name}: {'OK' if ok else f'FAILED, {len(bad)} pictures, {moved} different'} ({frames} frames)"]
+
+
+def screen():
+    full = run(FULL, SCREEN, SCREEN_SHOTS, max(SCREEN_SHOTS) + 1, "screen-full")
+    crop = run(CROP, SCREEN, SCREEN_SHOTS, max(SCREEN_SHOTS) + 1, "screen-crop")
+    return compare("screen", full, crop)
+
+
+def disk():
+    shots, d64 = [], []
+    for tag, binary in (("disk-full", FULL), ("disk-crop", CROP)):
+        path = os.path.join(WORK, tag + ".d64")
+        shots.append(run(binary, DISK, DISK_SHOTS, max(DISK_SHOTS) + 1, tag, {"CBM_NEWDISK": path, "CBM_DISK8": path}))
+        d64.append(open(path, "rb").read())
+    return compare("disk", *shots) + [
+        f"disk written: {'OK, the same D64' if d64[0] == d64[1] else 'FAILED, the D64s differ'}"]
+
+
+def cart(name):
+    env = {"CBM_CART": os.path.join(WORK, name + ".crt")}
+    return compare(name, *(run(binary, [], CART_SHOTS, max(CART_SHOTS) + 1, f"{name}-{tag}", env)
+                           for tag, binary in (("full", FULL), ("crop", CROP))))
+
+
+def tape():
+    d = os.path.join(WORK, "tape")
+    os.makedirs(d)
+    with open(os.path.join(d, "script.txt"), "w") as o:
+        o.write("150 type load\\n\n150 tape play\n3300 type run\\n\n3400 peek c000\n")
+    env = dict(os.environ, CBM_QUIET="1", CBM_ROMS=ROMS, CBM_SCRIPT=os.path.join(d, "script.txt"),
+               CBM_TAPE=os.path.join(WORK, "test.tap"))
+    out = subprocess.run([CROP, "c64", "3401"], env=env, check=True, capture_output=True, text=True).stdout
+    return [f"tape: {'OK, loaded and run' if '$C000 = $7B' in out else 'FAILED: ' + out.strip()[-80:]}"]
 
 
 def main():
@@ -277,49 +359,19 @@ def main():
     os.makedirs(WORK)
     if not a.keep:
         atexit.register(shutil.rmtree, WORK, True)
-    ok = True
-
-    full = run(FULL, SCREEN, SCREEN_SHOTS, max(SCREEN_SHOTS) + 1, "screen-full")
-    crop = run(CROP, SCREEN, SCREEN_SHOTS, max(SCREEN_SHOTS) + 1, "screen-crop")
-    ok &= compare("screen", full, crop)
-
-    disks = {}
-    for tag, binary in (("disk-full", FULL), ("disk-crop", CROP)):
-        disk = os.path.join(WORK, tag + ".d64")
-        disks[tag] = disk
-        shots = run(binary, DISK, DISK_SHOTS, max(DISK_SHOTS) + 1, tag,
-                    {"CBM_NEWDISK": disk, "CBM_DISK8": disk})
-        if tag == "disk-full":
-            full = shots
-        else:
-            crop = shots
-    ok &= compare("disk", full, crop)
-    same_disk = open(disks["disk-full"], "rb").read() == open(disks["disk-crop"], "rb").read()
-    print(f"disk written: {'OK, the same D64' if same_disk else 'FAILED, the D64s differ'}")
-    ok &= same_disk
-
     for name, image in carts().items():
-        path = os.path.join(WORK, name + ".crt")
-        open(path, "wb").write(image)
-        full = run(FULL, [], CART_SHOTS, max(CART_SHOTS) + 1, name + "-full", {"CBM_CART": path})
-        crop = run(CROP, [], CART_SHOTS, max(CART_SHOTS) + 1, name + "-crop", {"CBM_CART": path})
-        ok &= compare(name, full, crop)
+        open(os.path.join(WORK, name + ".crt"), "wb").write(image)
+    open(os.path.join(WORK, "test.tap"), "wb").write(tap(basic_prg(), "regress"))
 
-    path = os.path.join(WORK, "test.tap")
-    open(path, "wb").write(tap(basic_prg(), "regress"))
-    d = os.path.join(WORK, "tape")
-    os.makedirs(d)
-    with open(os.path.join(d, "script.txt"), "w") as o:
-        o.write("150 type load\\n\n150 tape play\n3300 type run\\n\n3400 peek c000\n")
-    env = dict(os.environ, CBM_QUIET="1", CBM_ROMS=ROMS, CBM_SCRIPT=os.path.join(d, "script.txt"),
-               CBM_TAPE=path)
-    out = subprocess.run([CROP, "c64", "3401"], env=env, check=True, capture_output=True, text=True).stdout
-    good = "$C000 = $7B" in out
-    print(f"tape: {'OK, loaded and run' if good else 'FAILED: ' + out.strip()[-80:]}")
-    ok &= good
-
-    ok &= states()
-
+    jobs = [(screen,), (disk,), (cart, "cart8k"), (cart, "cart16k"), (tape,),
+            (state_game, "disk"), (state_game, "tape"), (state_game, "cart8k"), (state_refused,),
+            (skipped, "points"), (skipped, "border"), (skipped, "colours")]
+    ok = True
+    with ThreadPoolExecutor(os.cpu_count()) as pool:
+        for said in pool.map(lambda job: job[0](*job[1:]), jobs):
+            for line in said:
+                print(line, flush=True)
+                ok &= "FAILED" not in line
     print("ALL OK" if ok else "FAILED")
     sys.exit(0 if ok else 1)
 

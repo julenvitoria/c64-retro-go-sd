@@ -39,6 +39,9 @@
  *   CBM_QUIET               no summary
  *   CBM_HASH=<file>         (CBM_STATE) a line a frame: its number, and sums of
  *                           the machine's state, the picture and the sound
+ *   CBM_HASH_STATE=<n>      the machine's sum in one line of n only, 0 in the others:
+ *                           it takes longer than the frame
+ *   CBM_REDRAW=1            (CBM_FRAME_CROP) every line drawn anew, none skipped
  *   CBM_DEBUG=<port>        serve the debugger (esp32emu's docs/debugger.md) on
  *                           127.0.0.1:<port> and run in real time until killed
  *
@@ -428,6 +431,7 @@ int main(int argc, char **argv)
 
 #ifdef CBM_STATE
     FILE *hash = getenv("CBM_HASH") ? fopen(getenv("CBM_HASH"), "w") : NULL;
+    int hash_state = getenv("CBM_HASH_STATE") ? atoi(getenv("CBM_HASH_STATE")) : 1;
 #endif
 
     clock_t start = clock();
@@ -439,6 +443,9 @@ int main(int argc, char **argv)
         }
 #ifdef CBM_FRAME_CROP
         cbm_frame_target(s_frame[f % CBM_FRAME_SLOTS], f % CBM_FRAME_SLOTS);
+        if (getenv("CBM_REDRAW")) {
+            cbm_frame_forget(f % CBM_FRAME_SLOTS);
+        }
 #endif
         cbm_run_frame();
         uint32_t heard = 2166136261u;
@@ -453,7 +460,8 @@ int main(int argc, char **argv)
         }
 #ifdef CBM_STATE
         if (hash) {
-            fprintf(hash, "%d %08x %08x %08x\n", f, cbm_state_crc(),
+            fprintf(hash, "%d %08x %08x %08x\n", f,
+                    hash_state > 0 && (f + 1) % hash_state == 0 ? cbm_state_crc() : 0,
                     fnv(2166136261u, s_frame[f % CBM_FRAME_SLOTS], sizeof(s_frame[0])), heard);
         }
 #endif

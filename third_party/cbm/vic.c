@@ -313,16 +313,29 @@ static void draw_graphics(int x0, int x1)
 static uint32_t *s_key;                 /* (PSRAM: once a line) */
 static uint8_t *s_key_border;           /* the flip-flops after it */
 
+/* One more word in a line's sum. Multiplying takes a difference upwards only:
+ * without the turn, lines that differed in the top byte of some words (every
+ * fourth pixel) had 8 bits left to tell them apart, and a star that moved
+ * was now and then left where it had been.
+ */
+static inline uint32_t mix(uint32_t h, uint32_t v)
+{
+    return (((h >> 13) | (h << 19)) ^ v) * 16777619u;
+}
+
 static uint32_t line_key(void)
 {
     uint32_t h = 2166136261u;
-#define MIX(v)  (h = (h ^ (uint32_t)(v)) * 16777619u)
+#define MIX(v)  (h = mix(h, (uint32_t)(v)))
     /* Full $D011 (YSCROLL too): FLI changes it every line; masking it off
      * let different FLI rows share a key when the fetched bytes matched. */
     MIX(r[0x11]);
     MIX(r[0x16] & 0x1F);
     MIX(r[0x18]);
-    MIX(r[0x20] | (r[0x21] << 4) | ((uint32_t)r[0x22] << 8) | ((uint32_t)r[0x23] << 12) | ((uint32_t)r[0x24] << 16));
+    /* (their low four bits: the others, a loader's INC $D020 leaves them,
+     * would hide a change of the next colour) */
+    MIX((r[0x20] & 15) | ((r[0x21] & 15) << 4) | ((r[0x22] & 15) << 8) | ((r[0x23] & 15) << 12)
+        | ((uint32_t)(r[0x24] & 15) << 16));
     MIX(s_vborder | (s_mborder << 1) | (s_display << 2) | (s_bank << 3) | (s_mem_id << 5));
     MIX(s_rc | (s_vc << 3) | ((uint32_t)s_vcbase << 14));
     bool rsel = r[0x11] & 0x08;
@@ -649,7 +662,7 @@ static void commit_line(void)
     uint32_t h = 2166136261u;
     const uint32_t *w = (const uint32_t *)(s_pix + CBM_FRAME_X0);
     for (int i = 0; i < CBM_FRAME_W / 4; i++) {
-        h = (h ^ w[i]) * 16777619u;
+        h = mix(h, w[i]);
     }
 #ifdef CBM_FRAME_CROP
     bool over = s_over[y] != 0;

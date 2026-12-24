@@ -263,6 +263,7 @@ static void put_all(cbm_state_t *s)
     state_bytes(s, &c, sizeof(c));
     uint32_t sum = s->crc;
     STATE(s, sum);
+    s->crc = sum;                       /* (with itself after it, it would always come out the same) */
 }
 
 bool cbm_state_save(const char *path, const cbm_state_opts_t *o)

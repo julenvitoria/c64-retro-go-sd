@@ -43,6 +43,14 @@ patches/cbm-console.patch:
   part of the whole picture's. cbm_frame_shift() moves the frame up or
   down the picture at run time (the console's pause menu: 40 lines of the
   lower border for a game with sprites there).
+- vic.c: the sums that tell a line the buffer already holds (its key, its
+  pixels) turn before each word is mixed in. Multiplying takes a difference
+  upwards only: in the top byte of a word (every fourth pixel) it had 8 bits
+  left to be told by, and a point that moved now and then stayed on the
+  screen where it had been, or went missing (ZYRON's stars, some frames of
+  Robocop 2). The key takes the colour registers' low four bits: the
+  others, which a loader's INC $D020 leaves set, hid a change of the next
+  colour (the background's) until the line was drawn for another reason.
 - CBM_CART_IN_PLACE: a .CRT's banks read where the file is (pointers into
   it: cbm_cart_insert_image() takes a console's file mapped from flash;
   cbm_cart_insert() keeps the file it read) instead of copied into 64
