@@ -83,6 +83,8 @@ juegos originales, cada uno en disco, cartucho, programa y cinta) y
 - **Menú de pausa** (PAUSE/SET, y luego *Options*): el puerto del joystick,
   dónde queda la imagen en la pantalla y las opciones de carga (Fast disk,
   Fast tape, Load icon, y PLAY/STOP y rebobinar de la cinta).
+- **Speed** (velocidad), la opción de retro-go en ese mismo menú, o
+  PAUSE/SET + TIME: el C64 de 0.5x a 3x, y el sonido con él.
 
 Todos los detalles: [Controles y menús](docs/controls.es.md).
 
@@ -94,7 +96,8 @@ Todos los detalles: [Controles y menús](docs/controls.es.md).
 - **Fast disk** y **Fast tape** (los dos activados al principio) hacen que el
   C64 vaya todo lo rápido que puede la consola mientras carga: una cinta que
   tardaba 11 minutos tarda unos 4. Un cargador con música o imágenes va a la
-  velocidad de la máquina.
+  velocidad de la máquina, salvo que la subas: una *Speed* por encima de 1x
+  acelera también esos.
 
 Más: [Cargar juegos](docs/loading.es.md).
 

@@ -9,6 +9,7 @@
   that saves (high scores, positions) writes the disk on the card a few
   seconds after the drive stops, and when you leave.
 - **Programs** (`.prg`, `.t64`) are put in memory as LOAD would, then RUN.
+  The C64's own start before that passes fast.
 - **Cartridges** (`.crt`: normal, Ocean, Fun Play, Super Games, System 3,
   Dinamic, Magic Desk, Simons' BASIC, EasyFlash read-only) start by
   themselves. They are read from the flash, so large ones fit too.
@@ -27,18 +28,19 @@ is still loading can leave it stuck. See [Controls and menus](controls.md).
 ## Fast disk
 
 While the drive loads at a still, silent screen (LOADING, a blank screen),
-the C64 runs as fast as the console can and only the last picture is shown.
-A loader with music or pictures, or a demo that loads as it plays, keeps
-the machine's speed. On at first; **Fast disk** in the pause menu turns it
-off (kept).
+the C64 runs as fast as the console can, only a few of its frames drawn. A
+loader with music or pictures, or a demo that loads as it plays, keeps the
+machine's speed. The C64's own start and the wait before `RUN`, for the
+drive to stop, pass as fast. On at first; **Fast disk** in the pause menu
+turns it off (kept).
 
 ## Fast tape
 
-While the tape moves, the C64 runs as fast as the console can, without
-sound, and C= is pressed for you at FOUND. Once loaded, the game runs at its
-own speed with its sound. On at first; **Fast tape** in the pause menu turns
-it off (kept). Turned off, a tape takes as long as it did, with its loader's
-music.
+While the tape moves, and while the C64 starts, it runs as fast as the
+console can, without sound, and C= is pressed for you at FOUND. Once loaded,
+the game runs at its own speed with its sound. On at first; **Fast tape** in
+the pause menu turns it off (kept). Turned off, a tape takes as long as it
+did, with its loader's music.
 
 Times to the title or play on the console with Fast tape on (turned off,
 they go from under 3 minutes for Little Sara Sister to 11 for The Great
@@ -51,6 +53,14 @@ Escape):
 | Tai-Pan | 133 s |
 | V | 140 s |
 | The Great Escape | 240 s |
+
+## Speed, for the other loads
+
+A **Speed** over 1x (retro-go's option in the pause menu, or PAUSE/SET +
+TIME) hurries the loads Fast disk leaves alone, those with music or
+pictures, as much as it says and the console can. The loads Fast disk and
+Fast tape hurry go as fast as they can at any speed. Put it back to 1x to
+play.
 
 ## The load icon
 

@@ -19,7 +19,13 @@ contra el original en el PC, y sus tiempos contra
   cada fotograma tiene sus 20 ms enteros.
 - **Sonido:** el SID a 31200 Hz y en su tono: el remuestreo sigue el reloj
   del sonido frente al de la pantalla.
-- **Velocidad:** un C64 PAL, 50,125 fotogramas por segundo.
+- **Velocidad:** un C64 PAL, 50,125 fotogramas por segundo. A otra *Speed*,
+  o en una carga que aceleran Fast disk o Fast tape
+  ([`port/speed.h`](../port/speed.h)), cada refresco del panel vale tantos
+  fotogramas del C64: uno se dibuja, y de los demás solo se calcula lo que la
+  máquina puede notar (los choques de sprites, no los puntos), así que 2x
+  cuesta menos del doble que 1x. Las muestras del SID suenan a la velocidad
+  que se alcanza.
 - **Estados guardados:** un estado son los valores de la máquina uno a uno,
   módulo a módulo (`src/state.c`): sin direcciones y sin nada de la memoria
   propia del núcleo, así que carga con cualquier firmware y en versiones
@@ -54,4 +60,5 @@ compila con `make runners` y el núcleo de la consola, sin las pruebas.
 - [`src/state.c`](../src/state.c): el archivo de los estados guardados, escrito para este núcleo.
 - [`port/`](../port): la parte de la consola -- pantalla, sonido, botones,
   la memoria, el arranque automático, el icono de carga.
-- [`tests/regress.py`](../tests/regress.py): lo que ejecuta `make test`.
+- [`tests/regress.py`](../tests/regress.py), [`tests/speed_test.c`](../tests/speed_test.c):
+  lo que ejecuta `make test`.

@@ -17,7 +17,12 @@ against [VICE](https://vice-emu.sourceforge.io).
   C64's own rate, so scrolling is smooth and a frame has its whole 20 ms.
 - **Sound:** the SID at 31200 Hz, at its own pitch: the resampler follows
   the sound's clock against the panel's.
-- **Speed:** a PAL C64, 50.125 frames a second.
+- **Speed:** a PAL C64, 50.125 frames a second. At another *Speed*, or in a
+  load that Fast disk or Fast tape hurries
+  ([`port/speed.h`](../port/speed.h)), each refresh of the panel is worth so
+  many C64 frames: one of them is drawn, and the others only worked out as
+  far as the machine can tell (sprite collisions, not pixels), so 2x costs
+  less than twice 1x. The SID's samples are played at the speed reached.
 - **Save states:** a state is the machine's values one by one, module by module
   (`src/state.c`): no addresses and none of the core's own memory, so it
   loads under any firmware and in later versions of the core, and the PC's
@@ -52,4 +57,5 @@ and the console core, not the tests.
 - [`src/state.c`](../src/state.c): the save states' file, written for this core.
 - [`port/`](../port): the console side -- screen, sound, buttons, the heap,
   autostart, the load icon.
-- [`tests/regress.py`](../tests/regress.py): what `make test` runs.
+- [`tests/regress.py`](../tests/regress.py), [`tests/speed_test.c`](../tests/speed_test.c):
+  what `make test` runs.

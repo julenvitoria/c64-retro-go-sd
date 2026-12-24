@@ -1099,7 +1099,7 @@ index 37f67d9..f7d8436 100644
   * 1-70: a D71's side 2 is 36-70; a G64's 1-42); false if its header or
   * data block isn't found or is bad
 diff --git a/third_party/cbm/host/host_main.c b/third_party/cbm/host/host_main.c
-index 2ffbf47..5b50e1a 100644
+index 2ffbf47..ca13cc5 100644
 --- a/third_party/cbm/host/host_main.c
 +++ b/third_party/cbm/host/host_main.c
 @@ -20,6 +20,7 @@
@@ -1110,7 +1110,7 @@ index 2ffbf47..5b50e1a 100644
   *                             cart <path> | prg <path>
   *                             peek <hex addr> | dump <file> (64 KB as the CPU
   *                             sees it) | dumpram <file> (all RAM, 128 KB on a
-@@ -36,6 +37,11 @@
+@@ -36,6 +37,13 @@
   *   CBM_Z80TRACE_PC=<pc>[:<f>]  ... from that address (and frame) on
   *   CBM_WAV=<file>          record the sound (stereo WAV)
   *   CBM_QUIET               no summary
@@ -1118,11 +1118,13 @@ index 2ffbf47..5b50e1a 100644
 + *                           the machine's state, the picture and the sound
 + *   CBM_HASH_STATE=<n>      the machine's sum in one line of n only, 0 in the others:
 + *                           it takes longer than the frame
++ *   CBM_HIDE=<n>            (CBM_FRAME_CROP) one frame in n is drawn, the others
++ *                           hidden: cbm_frame_hide()
 + *   CBM_REDRAW=1            (CBM_FRAME_CROP) every line drawn anew, none skipped
   *   CBM_DEBUG=<port>        serve the debugger (esp32emu's docs/debugger.md) on
   *                           127.0.0.1:<port> and run in real time until killed
   *
-@@ -51,7 +57,12 @@
+@@ -51,7 +59,12 @@
  #include "z80.h"
  #include "emudbg.h"
  
@@ -1136,7 +1138,7 @@ index 2ffbf47..5b50e1a 100644
  static uint16_t s_vdc[CBM_VDC_WIDTH * CBM_VDC_HEIGHT];
  
  static uint8_t *s_cfg_ram;
-@@ -64,7 +75,7 @@ static void write_ppm(const char *path)
+@@ -64,7 +77,7 @@ static void write_ppm(const char *path)
      }
      int w, h;
      cbm_screen_mode(&w, &h);
@@ -1145,7 +1147,7 @@ index 2ffbf47..5b50e1a 100644
      fprintf(f, "P6\n%d %d\n255\n", w * sx, h * 2);
      uint16_t line[CBM_VDC_WIDTH];
      uint8_t rgb[CBM_VDC_WIDTH * 2 * 3];
-@@ -85,6 +96,14 @@ static void write_ppm(const char *path)
+@@ -85,6 +98,14 @@ static void write_ppm(const char *path)
      printf("host: screenshot %s\n", path);
  }
  
@@ -1160,7 +1162,7 @@ index 2ffbf47..5b50e1a 100644
  static uint8_t *read_file(const char *dir, const char *name, uint32_t *size)
  {
      char path[512];
-@@ -234,6 +253,29 @@ static void run_script(uint32_t frame)
+@@ -234,6 +255,29 @@ static void run_script(uint32_t frame)
              cbm_joystick(s_joy_port, strtoul(l->arg, NULL, 0));
          } else if (strcmp(l->cmd, "shot") == 0) {
              write_ppm(l->arg);
@@ -1190,7 +1192,7 @@ index 2ffbf47..5b50e1a 100644
          } else if (strcmp(l->cmd, "insert") == 0) {
              int d = 0, at = 0;
              sscanf(l->arg, "%d %n", &d, &at);
-@@ -328,7 +370,7 @@ int main(int argc, char **argv)
+@@ -328,7 +372,7 @@ int main(int argc, char **argv)
          .chargen = read_file(dir, c128 ? "c128chargen.rom" : "c64chargen.rom", NULL),
          .c64_rom = c128 ? read_file(dir, "c128c64.rom", NULL) : NULL,
          .drive_rom = read_file(dir, c128 ? "1571.rom" : "1541.rom", NULL),
@@ -1199,7 +1201,7 @@ index 2ffbf47..5b50e1a 100644
          .vdc_frame = s_vdc,
      };
      if (cfg.basic == NULL || cfg.kernal == NULL || cfg.chargen == NULL) {
-@@ -361,6 +403,11 @@ int main(int argc, char **argv)
+@@ -361,6 +405,11 @@ int main(int argc, char **argv)
      if (getenv("CBM_CART") && !cbm_cart_insert(getenv("CBM_CART"))) {
          fprintf(stderr, "can't use %s\n", getenv("CBM_CART"));
      }
@@ -1211,7 +1213,7 @@ index 2ffbf47..5b50e1a 100644
      if (getenv("CBM_SCRIPT")) {
          load_script(getenv("CBM_SCRIPT"));
      }
-@@ -382,6 +429,11 @@ int main(int argc, char **argv)
+@@ -382,6 +431,17 @@ int main(int argc, char **argv)
          fseek(wav, 44, SEEK_SET);
      }
  
@@ -1220,17 +1222,26 @@ index 2ffbf47..5b50e1a 100644
 +    int hash_state = getenv("CBM_HASH_STATE") ? atoi(getenv("CBM_HASH_STATE")) : 1;
 +#endif
 +
++#if defined(CBM_FRAME_CROP) || defined(CBM_STATE)
++    int hide = getenv("CBM_HIDE") ? atoi(getenv("CBM_HIDE")) : 1;
++    if (hide < 1) {
++        hide = 1;
++    }
++#endif
      clock_t start = clock();
      for (int f = 0; f < frames; f++) {
          s_frame_now = f;
-@@ -389,15 +441,30 @@ int main(int argc, char **argv)
+@@ -389,15 +449,33 @@ int main(int argc, char **argv)
          if (f == 150 && getenv("CBM_PRG") && !cbm_program_load(getenv("CBM_PRG"), true)) {
              fprintf(stderr, "can't load %s\n", getenv("CBM_PRG"));
          }
 +#ifdef CBM_FRAME_CROP
-+        cbm_frame_target(s_frame[f % CBM_FRAME_SLOTS], f % CBM_FRAME_SLOTS);
-+        if (getenv("CBM_REDRAW")) {
-+            cbm_frame_forget(f % CBM_FRAME_SLOTS);
++        cbm_frame_hide(f % hide != 0);
++        if (f % hide == 0) {
++            cbm_frame_target(s_frame[f / hide % CBM_FRAME_SLOTS], f / hide % CBM_FRAME_SLOTS);
++            if (getenv("CBM_REDRAW")) {
++                cbm_frame_forget(f / hide % CBM_FRAME_SLOTS);
++            }
 +        }
 +#endif
          cbm_run_frame();
@@ -1248,17 +1259,17 @@ index 2ffbf47..5b50e1a 100644
 +        if (hash) {
 +            fprintf(hash, "%d %08x %08x %08x\n", f,
 +                    hash_state > 0 && (f + 1) % hash_state == 0 ? cbm_state_crc() : 0,
-+                    fnv(2166136261u, s_frame[f % CBM_FRAME_SLOTS], sizeof(s_frame[0])), heard);
++                    fnv(2166136261u, s_frame[f / hide % CBM_FRAME_SLOTS], sizeof(s_frame[0])), heard);
 +        }
 +#endif
          if (status_every && (f + 1) % status_every == 0) {
              cbm_status_t s;
              cbm_get_status(&s);
 diff --git a/third_party/cbm/include/cbm.h b/third_party/cbm/include/cbm.h
-index 59be045..e0ef9a7 100644
+index 59be045..cde334b 100644
 --- a/third_party/cbm/include/cbm.h
 +++ b/third_party/cbm/include/cbm.h
-@@ -36,6 +36,37 @@ typedef enum {
+@@ -36,6 +36,42 @@ typedef enum {
   */
  #define CBM_SCREEN_WIDTH        400
  #define CBM_SCREEN_HEIGHT       300
@@ -1282,6 +1293,11 @@ index 59be045..e0ef9a7 100644
 +void cbm_frame_target(uint16_t *frame, int slot);   /* the next frame into this one */
 +void cbm_frame_forget(int slot);                    /* it was drawn over: all its lines anew */
 +void cbm_frame_forget_lines(int slot, int y, int n);    /* its lines y to y + n - 1 (the picture did not change) */
++/* The next frames are for nobody to see (a console running ahead): nothing
++ * is drawn, and the target, with all that is known of it, stays as it is.
++ * The machine cannot tell: sprite collisions and the rest go on as ever
++ */
++void cbm_frame_hide(bool hide);
 +/* The frame's first line in the picture, 0 to CBM_SCREEN_HEIGHT -
 + * CBM_FRAME_H (CBM_FRAME_Y0 at first): 3 shows 40 lines of border above
 + * the 320 x 200 and none below, 43 the other way round
@@ -1296,7 +1312,7 @@ index 59be045..e0ef9a7 100644
  #define CBM_VDC_WIDTH           800
  #define CBM_VDC_HEIGHT          200
  #define CBM_SCREEN_HZ           50
-@@ -174,10 +205,91 @@ void cbm_disk_status(cbm_disk_status_t *status);
+@@ -174,10 +210,91 @@ void cbm_disk_status(cbm_disk_status_t *status);
   * resets. Not while cbm_run_frame() runs.
   */
  bool cbm_cart_insert(const char *path);
@@ -1577,7 +1593,7 @@ index 04d70d2..09ec3bf 100644
 +}
 +#endif
 diff --git a/third_party/cbm/vic.c b/third_party/cbm/vic.c
-index b9c7426..aa0a182 100644
+index b9c7426..6c7bc12 100644
 --- a/third_party/cbm/vic.c
 +++ b/third_party/cbm/vic.c
 @@ -19,6 +19,13 @@
@@ -1603,7 +1619,7 @@ index b9c7426..aa0a182 100644
  /* Host-only: CBM_VIC_DIAG=<frame> samples (kept out of the board build). */
  static int s_badline_count;
  static int s_d011_bl;
-@@ -63,10 +70,24 @@ static unsigned s_diag_w22, s_diag_w23, s_diag_w27, s_diag_w15, s_diag_w12;
+@@ -63,10 +70,25 @@ static unsigned s_diag_w22, s_diag_w23, s_diag_w27, s_diag_w15, s_diag_w12;
  #endif
  
  /* The line being drawn: colour indices and foreground flags */
@@ -1615,6 +1631,7 @@ index b9c7426..aa0a182 100644
  static uint16_t *s_out;                 /* the frame's row, NULL outside the window */
 +#ifdef CBM_FRAME_CROP
 +static uint16_t s_off_frame[1];         /* s_out for a window row the frame leaves out */
++static bool s_hidden;                   /* cbm_frame_hide(): only what the machine can tell */
 +/* What each of the frames drawn into in turn holds (cbm_frame_target()):
 + * its lines' hashes and keys, so a line is skipped only if it's the same
 + * as in the frame it's drawn into
@@ -1630,7 +1647,7 @@ index b9c7426..aa0a182 100644
  static int s_x;                         /* drawn up to window x */
  static uint64_t s_stall;                /* cycles of this line the CPU can't read (bit k = cycle k+1) */
  
-@@ -147,6 +168,8 @@ static inline int x_of_cycle(int k)
+@@ -147,6 +169,8 @@ static inline int x_of_cycle(int k)
   * order, little-endian)
   */
  static uint64_t s_mask[256];
@@ -1639,7 +1656,7 @@ index b9c7426..aa0a182 100644
  #define REP(c)          ((uint64_t)(c) * 0x0101010101010101ULL)
  
  static void init_masks(void)
-@@ -159,6 +182,16 @@ static void init_masks(void)
+@@ -159,6 +183,16 @@ static void init_masks(void)
              }
          }
          s_mask[b] = m;
@@ -1656,7 +1673,7 @@ index b9c7426..aa0a182 100644
      }
  }
  
-@@ -280,16 +313,29 @@ static void draw_graphics(int x0, int x1)
+@@ -280,16 +314,29 @@ static void draw_graphics(int x0, int x1)
  static uint32_t *s_key;                 /* (PSRAM: once a line) */
  static uint8_t *s_key_border;           /* the flip-flops after it */
  
@@ -1688,7 +1705,7 @@ index b9c7426..aa0a182 100644
      MIX(s_vborder | (s_mborder << 1) | (s_display << 2) | (s_bank << 3) | (s_mem_id << 5));
      MIX(s_rc | (s_vc << 3) | ((uint32_t)s_vcbase << 14));
      bool rsel = r[0x11] & 0x08;
-@@ -317,7 +363,105 @@ static inline int sprite_x(int i)
+@@ -317,7 +364,105 @@ static inline int sprite_x(int i)
      return sx;
  }
  
@@ -1795,7 +1812,7 @@ index b9c7426..aa0a182 100644
  static void draw_sprites(int x0, int x1)
  {
      if (!s_sline) {
-@@ -325,34 +469,36 @@ static void draw_sprites(int x0, int x1)
+@@ -325,34 +470,41 @@ static void draw_sprites(int x0, int x1)
      }
      uint8_t sb = 0;
      for (int i = 7; i >= 0; i--) {
@@ -1850,12 +1867,17 @@ index b9c7426..aa0a182 100644
 +                cut &= ~fg;
              }
          }
++#ifdef CBM_FRAME_CROP
++        if (s_hidden) {
++            continue;
++        }
++#endif
 +        const uint8_t col[4] = { 0, r[0x25] & 15, r[0x27 + i] & 15, r[0x26] & 15 };
 +        draw_sprite_pixels(wx, lo, hi, sm, cut, col);
      }
      if (sb) {
          if (!r[0x1F]) {
-@@ -363,69 +509,59 @@ static void draw_sprites(int x0, int x1)
+@@ -363,69 +515,59 @@ static void draw_sprites(int x0, int x1)
      }
  }
  
@@ -1955,8 +1977,36 @@ index b9c7426..aa0a182 100644
      }
      if (ss) {
          if (!r[0x1E]) {
-@@ -499,10 +635,14 @@ static void draw(int x1)
+@@ -497,12 +639,42 @@ static void draw(int x1)
+     bool rsel = r[0x11] & 0x08;
+     bool all_border = s_vborder && s_mborder
          && s_line != (rsel ? 51 : 55) && s_line != (rsel ? 251 : 247);
++#ifdef CBM_FRAME_CROP
++    if (s_hidden) {
++        /* the border's flip-flops and the sprites' collisions; the graphics
++         * only under a sprite that has not met them yet ($D01F keeps its
++         * bits until it is read) */
++        bool look = s_sline & ~r[0x1F];
++        if (all_border) {
++            if (look) {
++                memset(s_fg + x0, 0, x1 - x0);
++            }
++        } else {
++            if (look) {
++                draw_graphics(x0, x1);
++            }
++            draw_border(x0, x1);
++        }
++        if (s_sline) {
++            s_span_made = 0;
++            sprite_collisions(x0, x1);
++            if (look) {
++                draw_sprites(x0, x1);
++            }
++        }
++        return;
++    }
++#endif
      if (all_border) {
          memset(s_pix + x0, r[0x20] & 15, x1 - x0);
 +        if (s_sline) {
@@ -1970,12 +2020,12 @@ index b9c7426..aa0a182 100644
      sprite_collisions(x0, x1);
      draw_sprites(x0, x1);
  }
-@@ -513,20 +653,35 @@ static void commit_line(void)
+@@ -513,20 +685,35 @@ static void commit_line(void)
      if (s_out == NULL) {
          return;
      }
 +#ifdef CBM_FRAME_CROP
-+    if (s_out == s_off_frame) {
++    if (s_out == s_off_frame || s_hidden) {
 +        return;
 +    }
 +#endif
@@ -1987,12 +2037,12 @@ index b9c7426..aa0a182 100644
 +    const uint32_t *w = (const uint32_t *)(s_pix + CBM_FRAME_X0);
 +    for (int i = 0; i < CBM_FRAME_W / 4; i++) {
 +        h = mix(h, w[i]);
-+    }
+     }
 +#ifdef CBM_FRAME_CROP
 +    bool over = s_over[y] != 0;
 +    if (h == s_hash[y] && !over) {
 +        return;
-     }
++    }
 +    s_over[y] = 0;
 +    bool changed = h != s_hash[y];
 +#else
@@ -2011,7 +2061,7 @@ index b9c7426..aa0a182 100644
      while (p < end) {
          o[0] = s_rgb[p[0]] | ((uint32_t)s_rgb[p[1]] << 16);
          o[1] = s_rgb[p[2]] | ((uint32_t)s_rgb[p[3]] << 16);
-@@ -535,7 +690,9 @@ static void commit_line(void)
+@@ -535,7 +722,9 @@ static void commit_line(void)
          p += 8;
          o += 4;
      }
@@ -2022,7 +2072,7 @@ index b9c7426..aa0a182 100644
  }
  
  void vic_catch_up(void)
-@@ -654,7 +811,7 @@ static void badline_maybe_from_d011(void)
+@@ -654,7 +843,7 @@ static void badline_maybe_from_d011(void)
          return;                         /* already fetching this line */
      }
      s_badline = true;
@@ -2031,7 +2081,7 @@ index b9c7426..aa0a182 100644
      s_badline_count++;
      s_d011_bl++;
  #endif
-@@ -682,7 +839,7 @@ void vic_line_start(int line)
+@@ -682,7 +871,7 @@ void vic_line_start(int line)
              }
          }
      }
@@ -2040,7 +2090,7 @@ index b9c7426..aa0a182 100644
      if (line == 0) {
          s_badline_count = 0;
          s_d011_bl = 0;
-@@ -692,13 +849,13 @@ void vic_line_start(int line)
+@@ -692,13 +881,13 @@ void vic_line_start(int line)
      s_badline = badline_condition();
      s_vc = s_vcbase;
      if (s_badline) {
@@ -2056,7 +2106,7 @@ index b9c7426..aa0a182 100644
      if (line == 100) {                  /* Padua logo mid-height */
          s_diag_d011 = r[0x11];
          s_diag_d016 = r[0x16];
-@@ -710,7 +867,13 @@ void vic_line_start(int line)
+@@ -710,7 +899,13 @@ void vic_line_start(int line)
      }
  #endif
      int y = line - WIN_Y0;
@@ -2070,7 +2120,19 @@ index b9c7426..aa0a182 100644
      s_x = 0;
  }
  
-@@ -759,7 +922,7 @@ void vic_line_end(void)
+@@ -719,6 +914,11 @@ void vic_line_end(void)
+     /* No line-key on bad lines (FLI): c-accesses + $D018 change every line;
+      * a stale key looked like "unchanged" and kept a wrong row (board shred).
+      */
++#ifdef CBM_FRAME_CROP
++    if (s_hidden) {
++        draw(WIN_W);                    /* the buffer, its hashes and its keys stay as they are */
++    } else
++#endif
+     if (s_out && s_x == 0 && !s_sline && !s_badline) {
+         int y = s_line - WIN_Y0;
+         uint32_t key = line_key();
+@@ -759,7 +959,7 @@ void vic_line_end(void)
      } else if (s_line == (rsel ? 51 : 55) && (r[0x11] & 0x10)) {
          s_vborder = false;
      }
@@ -2079,7 +2141,7 @@ index b9c7426..aa0a182 100644
      /* Sample after the CPU finished the line (raster IRQs have run). */
      if (s_line < 312) {
          s_diag_bg1[s_line] = r[0x22] & 15;
-@@ -809,7 +972,7 @@ void vic_frame_end(void)
+@@ -809,7 +1009,7 @@ void vic_frame_end(void)
          s_dirty = false;
          s_sig++;
      }
@@ -2088,7 +2150,7 @@ index b9c7426..aa0a182 100644
      /* Host: CBM_VIC_DIAG=<frame> prints one sample of VIC state */
      {
          static int want = -2;
-@@ -880,12 +1043,24 @@ void vic_get_state(cbm_chips_t *c)
+@@ -880,12 +1080,24 @@ void vic_get_state(cbm_chips_t *c)
  
  /* ---- Registers ---- */
  
@@ -2115,7 +2177,7 @@ index b9c7426..aa0a182 100644
      case 0x16: return r[0x16] | 0xC0;
      case 0x18: return r[0x18] | 0x01;
      case 0x19: return s_irq | 0x70 | ((s_irq & r[0x1A] & 0x0F) ? 0x80 : 0);
-@@ -921,7 +1096,7 @@ void vic_write(uint8_t reg, uint8_t v)
+@@ -921,7 +1133,7 @@ void vic_write(uint8_t reg, uint8_t v)
          break;
      case 0x12:
          r[0x12] = v;
@@ -2124,7 +2186,7 @@ index b9c7426..aa0a182 100644
          s_diag_w12++;
  #endif
          raster_compare();
-@@ -953,7 +1128,7 @@ void vic_write(uint8_t reg, uint8_t v)
+@@ -953,7 +1165,7 @@ void vic_write(uint8_t reg, uint8_t v)
          break;
      default:
          if (reg < 0x2F) {
@@ -2133,7 +2195,7 @@ index b9c7426..aa0a182 100644
              if (reg == 0x22) {
                  s_diag_w22++;
              } else if (reg == 0x23) {
-@@ -970,14 +1145,77 @@ void vic_write(uint8_t reg, uint8_t v)
+@@ -970,14 +1182,82 @@ void vic_write(uint8_t reg, uint8_t v)
      }
  }
  
@@ -2145,6 +2207,11 @@ index b9c7426..aa0a182 100644
 +    s_key = s_key_slot[slot];
 +    s_key_border = s_key_border_slot[slot];
 +    s_over = s_over_slot[slot];
++}
++
++void cbm_frame_hide(bool hide)
++{
++    s_hidden = hide;
 +}
 +
 +void cbm_frame_shift(int y0)
@@ -2211,7 +2278,7 @@ index b9c7426..aa0a182 100644
      vic_reset();
  }
  
-@@ -998,7 +1236,42 @@ void vic_reset(void)
+@@ -998,7 +1278,42 @@ void vic_reset(void)
      vic_d02f = 0xFF;
      vic_d030 = 0xFC;
      s_dirty = true;

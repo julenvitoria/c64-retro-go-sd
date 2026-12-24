@@ -7,8 +7,9 @@
 #                    disks made a track at a time (CBM_LAZY_GCR), the
 #                    datasette (CBM_TAPE: CBM_TAPE=file.tap, script "tape play")
 #   make runners     both runners (the PC builds), without the tests
-#   make test        both runners, then tests/regress.py: the console's build
-#                    against esp32cbm's, screens and disks. It needs your own
+#   make test        both runners, then tests/speed_test.c (the pause menu's
+#                    Speed) and tests/regress.py: the console's build against
+#                    esp32cbm's, screens and disks, states. It needs your own
 #                    ROMs in build/roms (c64basic.rom, c64kernal.rom,
 #                    c64chargen.rom, 1541.rom; or C64_ROMS=folder): none are
 #                    kept or fetched here (tools/check_roms.py checks them)
@@ -57,10 +58,14 @@ runners:
 	$(MAKE) BUILD=build
 	$(MAKE) CROP=1 BUILD=build/crop
 
-test: runners
+$(BUILD)/speed_test: tests/speed_test.c port/speed.h
+	$(CC) -O2 -Wall -Wextra -Iport $< -lm -o $@
+
+test: runners $(BUILD)/speed_test
+	$(BUILD)/speed_test > $(BUILD)/speed_test.txt || { grep BAD $(BUILD)/speed_test.txt; exit 1; }
 	python3 tests/regress.py
 
 clean:
-	rm -rf $(BUILD)/obj $(BUILD)/cbm_host $(BUILD)/crop
+	rm -rf $(BUILD)/obj $(BUILD)/cbm_host $(BUILD)/crop $(BUILD)/speed_test $(BUILD)/speed_test.txt
 
 .PHONY: all runners test clean

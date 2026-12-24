@@ -33,6 +33,12 @@ time, cartridges read in place. Both run the same scripts and must agree:
   every frame, and the D64 written in the end. A state cut short, changed
   or of an unknown format must be refused and the machine left as it was.
 
+- hidden frames (the console's build only: cbm_frame_hide(), for a console
+  that runs ahead): four sprites that meet each other and the text, their
+  collisions printed, the disk and both cartridges, with one frame in three
+  drawn: every frame's machine and sound as with all of them drawn, and the
+  pictures drawn the same;
+
 - lines skipped (the console's build only): a line is not drawn where the
   buffer already holds it, told by sums. Single points that jump 256 pixels
   from many places, a background that changes with the border's other four
@@ -95,6 +101,15 @@ BORDER = [
     "150 type 10 poke53280,240:poke53281,0\\n",
     "300 type 20 fori=1to60:next:poke53281,1:fori=1to60:next:poke53281,0:goto20\\n",
     "650 type run\\n",
+]
+
+SPRITES = [
+    "150 type 10 poke53281,6:fori=0to62:poke832+i,i*4:next:fori=0to3:poke2040+i,13:next\\n",
+    "300 type 20 poke53269,15:poke53271,2:poke53277,4:poke53275,8\\n",
+    "450 type 30 fori=0to6step2:poke53248+i,60+i*(j/9):poke53249+i,60+j/(i+1):next\\n",
+    "600 type 40 printpeek(53278)peek(53279);:j=j+7:ifj>150thenj=0\\n",
+    "750 type 50 goto30\\n",
+    "850 type run\\n",
 ]
 
 # TAP pulse lengths (cycles / 8) of the KERNAL's format: short, medium, long
@@ -299,6 +314,20 @@ def state_refused():
     return said + ["states refused: " + ("OK" if not said else "FAILED")]
 
 
+def hidden(name):
+    path = os.path.join(WORK, "hidden.d64")
+    lines, frames, env = {
+        "sprites": (script(SPRITES), 2600, {}),
+        "disk": (script(DISK), 2600, {"CBM_NEWDISK": path, "CBM_DISK8": path}),
+        "cart8k": ([], 300, {"CBM_CART": os.path.join(WORK, "cart8k.crt")}),
+        "cart16k": ([], 300, {"CBM_CART": os.path.join(WORK, "cart16k.crt")})}[name]
+    whole, out = hashes(f"shown-{name}", lines, frames, env)
+    part, out = hashes(f"hidden-{name}", lines, frames, dict(env, CBM_HIDE="3"))
+    bad = [f for f in range(frames) if whole[f][0] != part[f][0] or whole[f][2] != part[f][2] or
+           (f % 3 == 0 and whole[f][1] != part[f][1])]
+    return [f"hidden frames, {name}: {'OK' if not bad else f'FAILED from frame {bad[0]}'} ({frames})"]
+
+
 def skipped(name):
     lines, frames, least = {"points": (STARS, 2400, 16), "border": (BORDER, 1400, 2), "colours": ([], 2400, 700)}[name]
     env = {"CBM_HASH_STATE": "0"}
@@ -365,6 +394,7 @@ def main():
 
     jobs = [(screen,), (disk,), (cart, "cart8k"), (cart, "cart16k"), (tape,),
             (state_game, "disk"), (state_game, "tape"), (state_game, "cart8k"), (state_refused,),
+            (hidden, "sprites"), (hidden, "disk"), (hidden, "cart8k"), (hidden, "cart16k"),
             (skipped, "points"), (skipped, "border"), (skipped, "colours")]
     ok = True
     with ThreadPoolExecutor(os.cpu_count()) as pool:

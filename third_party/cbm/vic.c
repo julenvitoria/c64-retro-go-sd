@@ -76,6 +76,7 @@ static uint8_t s_fg[WIN_W + 8] __attribute__((aligned(4)));    /* graphics foreg
 static uint16_t *s_out;                 /* the frame's row, NULL outside the window */
 #ifdef CBM_FRAME_CROP
 static uint16_t s_off_frame[1];         /* s_out for a window row the frame leaves out */
+static bool s_hidden;                   /* cbm_frame_hide(): only what the machine can tell */
 /* What each of the frames drawn into in turn holds (cbm_frame_target()):
  * its lines' hashes and keys, so a line is skipped only if it's the same
  * as in the frame it's drawn into
@@ -497,6 +498,11 @@ static void draw_sprites(int x0, int x1)
                 cut &= ~fg;
             }
         }
+#ifdef CBM_FRAME_CROP
+        if (s_hidden) {
+            continue;
+        }
+#endif
         const uint8_t col[4] = { 0, r[0x25] & 15, r[0x27 + i] & 15, r[0x26] & 15 };
         draw_sprite_pixels(wx, lo, hi, sm, cut, col);
     }
@@ -633,6 +639,32 @@ static void draw(int x1)
     bool rsel = r[0x11] & 0x08;
     bool all_border = s_vborder && s_mborder
         && s_line != (rsel ? 51 : 55) && s_line != (rsel ? 251 : 247);
+#ifdef CBM_FRAME_CROP
+    if (s_hidden) {
+        /* the border's flip-flops and the sprites' collisions; the graphics
+         * only under a sprite that has not met them yet ($D01F keeps its
+         * bits until it is read) */
+        bool look = s_sline & ~r[0x1F];
+        if (all_border) {
+            if (look) {
+                memset(s_fg + x0, 0, x1 - x0);
+            }
+        } else {
+            if (look) {
+                draw_graphics(x0, x1);
+            }
+            draw_border(x0, x1);
+        }
+        if (s_sline) {
+            s_span_made = 0;
+            sprite_collisions(x0, x1);
+            if (look) {
+                draw_sprites(x0, x1);
+            }
+        }
+        return;
+    }
+#endif
     if (all_border) {
         memset(s_pix + x0, r[0x20] & 15, x1 - x0);
         if (s_sline) {
@@ -654,7 +686,7 @@ static void commit_line(void)
         return;
     }
 #ifdef CBM_FRAME_CROP
-    if (s_out == s_off_frame) {
+    if (s_out == s_off_frame || s_hidden) {
         return;
     }
 #endif
@@ -882,6 +914,11 @@ void vic_line_end(void)
     /* No line-key on bad lines (FLI): c-accesses + $D018 change every line;
      * a stale key looked like "unchanged" and kept a wrong row (board shred).
      */
+#ifdef CBM_FRAME_CROP
+    if (s_hidden) {
+        draw(WIN_W);                    /* the buffer, its hashes and its keys stay as they are */
+    } else
+#endif
     if (s_out && s_x == 0 && !s_sline && !s_badline) {
         int y = s_line - WIN_Y0;
         uint32_t key = line_key();
@@ -1153,6 +1190,11 @@ void cbm_frame_target(uint16_t *frame, int slot)
     s_key = s_key_slot[slot];
     s_key_border = s_key_border_slot[slot];
     s_over = s_over_slot[slot];
+}
+
+void cbm_frame_hide(bool hide)
+{
+    s_hidden = hide;
 }
 
 void cbm_frame_shift(int y0)

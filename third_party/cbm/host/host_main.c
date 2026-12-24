@@ -41,6 +41,8 @@
  *                           the machine's state, the picture and the sound
  *   CBM_HASH_STATE=<n>      the machine's sum in one line of n only, 0 in the others:
  *                           it takes longer than the frame
+ *   CBM_HIDE=<n>            (CBM_FRAME_CROP) one frame in n is drawn, the others
+ *                           hidden: cbm_frame_hide()
  *   CBM_REDRAW=1            (CBM_FRAME_CROP) every line drawn anew, none skipped
  *   CBM_DEBUG=<port>        serve the debugger (esp32emu's docs/debugger.md) on
  *                           127.0.0.1:<port> and run in real time until killed
@@ -434,6 +436,12 @@ int main(int argc, char **argv)
     int hash_state = getenv("CBM_HASH_STATE") ? atoi(getenv("CBM_HASH_STATE")) : 1;
 #endif
 
+#if defined(CBM_FRAME_CROP) || defined(CBM_STATE)
+    int hide = getenv("CBM_HIDE") ? atoi(getenv("CBM_HIDE")) : 1;
+    if (hide < 1) {
+        hide = 1;
+    }
+#endif
     clock_t start = clock();
     for (int f = 0; f < frames; f++) {
         s_frame_now = f;
@@ -442,9 +450,12 @@ int main(int argc, char **argv)
             fprintf(stderr, "can't load %s\n", getenv("CBM_PRG"));
         }
 #ifdef CBM_FRAME_CROP
-        cbm_frame_target(s_frame[f % CBM_FRAME_SLOTS], f % CBM_FRAME_SLOTS);
-        if (getenv("CBM_REDRAW")) {
-            cbm_frame_forget(f % CBM_FRAME_SLOTS);
+        cbm_frame_hide(f % hide != 0);
+        if (f % hide == 0) {
+            cbm_frame_target(s_frame[f / hide % CBM_FRAME_SLOTS], f / hide % CBM_FRAME_SLOTS);
+            if (getenv("CBM_REDRAW")) {
+                cbm_frame_forget(f / hide % CBM_FRAME_SLOTS);
+            }
         }
 #endif
         cbm_run_frame();
@@ -462,7 +473,7 @@ int main(int argc, char **argv)
         if (hash) {
             fprintf(hash, "%d %08x %08x %08x\n", f,
                     hash_state > 0 && (f + 1) % hash_state == 0 ? cbm_state_crc() : 0,
-                    fnv(2166136261u, s_frame[f % CBM_FRAME_SLOTS], sizeof(s_frame[0])), heard);
+                    fnv(2166136261u, s_frame[f / hide % CBM_FRAME_SLOTS], sizeof(s_frame[0])), heard);
         }
 #endif
         if (status_every && (f + 1) % status_every == 0) {

@@ -56,6 +56,11 @@ typedef enum {
 void cbm_frame_target(uint16_t *frame, int slot);   /* the next frame into this one */
 void cbm_frame_forget(int slot);                    /* it was drawn over: all its lines anew */
 void cbm_frame_forget_lines(int slot, int y, int n);    /* its lines y to y + n - 1 (the picture did not change) */
+/* The next frames are for nobody to see (a console running ahead): nothing
+ * is drawn, and the target, with all that is known of it, stays as it is.
+ * The machine cannot tell: sprite collisions and the rest go on as ever
+ */
+void cbm_frame_hide(bool hide);
 /* The frame's first line in the picture, 0 to CBM_SCREEN_HEIGHT -
  * CBM_FRAME_H (CBM_FRAME_Y0 at first): 3 shows 40 lines of border above
  * the 320 x 200 and none below, 43 the other way round

@@ -42,7 +42,12 @@ patches/cbm-console.patch:
   PC runner that way, alternating two buffers; its screenshots match that
   part of the whole picture's. cbm_frame_shift() moves the frame up or
   down the picture at run time (the console's pause menu: 40 lines of the
-  lower border for a game with sprites there).
+  lower border for a game with sprites there). cbm_frame_hide(): frames for
+  nobody to see (the console at a Speed over 1x) draw nothing and leave the
+  buffer, its hashes and its keys as they are; only what the machine can
+  tell is worked out (the border's flip-flops, sprite collisions, the
+  graphics under a sprite that has not met them yet). tests/regress.py: the
+  same machine and sound in every frame with two in three hidden.
 - vic.c: the sums that tell a line the buffer already holds (its key, its
   pixels) turn before each word is mixed in. Multiplying takes a difference
   upwards only: in the top byte of a word (every fourth pixel) it had 8 bits

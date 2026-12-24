@@ -9,6 +9,7 @@
   juego que guarda (récords, partidas) escribe el disco en la tarjeta unos
   segundos después de que pare la unidad, y al salir.
 - **Programas** (`.prg`, `.t64`): se ponen en memoria como haría LOAD, y RUN.
+  El arranque del C64 de antes pasa deprisa.
 - **Cartuchos** (`.crt`: normal, Ocean, Fun Play, Super Games, System 3,
   Dinamic, Magic Desk, Simons' BASIC, EasyFlash de solo lectura): arrancan
   solos. Se leen desde la flash, así que caben también los grandes.
@@ -29,18 +30,20 @@ el juego aún carga puede dejarlo atascado. Mira
 ## Fast disk (carga rápida de disco)
 
 Mientras la unidad carga con la pantalla quieta y en silencio (LOADING, una
-pantalla vacía), el C64 va todo lo rápido que puede la consola y solo se ve
-la última imagen. Un cargador con música o imágenes, o una demo que carga
-mientras se ve, va a la velocidad de la máquina. Activado al principio;
-**Fast disk** en el menú de pausa lo quita (se recuerda).
+pantalla vacía), el C64 va todo lo rápido que puede la consola, y solo se
+dibujan unos pocos de sus fotogramas. Un cargador con música o imágenes, o
+una demo que carga mientras se ve, va a la velocidad de la máquina. El
+arranque del C64 y la espera antes del `RUN`, hasta que para la unidad, pasan
+igual de rápido. Activado al principio; **Fast disk** en el menú de pausa lo
+quita (se recuerda).
 
 ## Fast tape (carga rápida de cinta)
 
-Mientras se mueve la cinta, el C64 va todo lo rápido que puede la consola,
-sin sonido, y el núcleo pulsa C= por ti en FOUND. Una vez cargado, el juego
-va a su velocidad y con su sonido. Activado al principio; **Fast tape** en
-el menú de pausa lo quita (se recuerda). Desactivado, una cinta tarda lo
-que tardaba, con la música de su cargador.
+Mientras se mueve la cinta, y mientras arranca el C64, este va todo lo rápido
+que puede la consola, sin sonido, y el núcleo pulsa C= por ti en FOUND. Una
+vez cargado, el juego va a su velocidad y con su sonido. Activado al
+principio; **Fast tape** en el menú de pausa lo quita (se recuerda).
+Desactivado, una cinta tarda lo que tardaba, con la música de su cargador.
 
 Tiempos hasta el título o la partida en la consola con Fast tape activado
 (desactivado, van de menos de 3 minutos con Little Sara Sister a 11 con The
@@ -53,6 +56,14 @@ Great Escape):
 | Tai-Pan | 133 s |
 | V | 140 s |
 | The Great Escape | 240 s |
+
+## Speed, para las demás cargas
+
+Una **Speed** por encima de 1x (la opción de retro-go en el menú de pausa, o
+PAUSE/SET + TIME) acelera las cargas que Fast disk deja como están, las que
+tienen música o imágenes, lo que diga y lo que pueda la consola. Las que
+aceleran Fast disk y Fast tape van todo lo rápido que se puede a cualquier
+velocidad. Vuelve a 1x para jugar.
 
 ## El icono de carga
 

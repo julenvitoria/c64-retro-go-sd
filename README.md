@@ -83,6 +83,8 @@ original games, each as disk, cartridge, program and tape) and
 - **Pause menu** (PAUSE/SET, then *Options*): joystick port, where the
   picture sits on the screen, and the loading options (Fast disk, Fast tape,
   Load icon, the tape's PLAY/STOP and rewind).
+- **Speed**, retro-go's own option in the same menu, or PAUSE/SET + TIME:
+  the C64 from 0.5x to 3x, its sound with it.
 
 All the details: [Controls and menus](docs/controls.md).
 
@@ -92,7 +94,8 @@ All the details: [Controls and menus](docs/controls.md).
   a **cassette** while a tape moves. *Load icon* in the pause menu hides it.
 - **Fast disk** and **Fast tape** (both on at first) run the C64 as fast as
   the console can while it loads: a tape that took 11 minutes takes about 4.
-  A loader with music or pictures keeps the machine's speed.
+  A loader with music or pictures keeps the machine's speed, unless you
+  raise it: a *Speed* over 1x hurries those too.
 
 More: [Loading games](docs/loading.md).
 
