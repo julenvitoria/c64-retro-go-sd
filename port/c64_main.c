@@ -1219,6 +1219,23 @@ static void heap_setup(void)
            (unsigned)(itc_n >> 10));
 }
 
+/* The game's file where the firmware maps it from its flash (put there
+   once): a tape or a cartridge is read there, not copied. A precaution: the
+   data cache first lets go what it may hold of those addresses, so that what
+   is read is what the flash holds now. On the Cortex-M7 an address written
+   to DCCIMVAC does that for its line, 32 bytes */
+static const uint8_t *flash_file(uint32_t *size)
+{
+    volatile uint32_t *const dccimvac = (volatile uint32_t *)0xE000EF70;
+    *size = ACTIVE_FILE->size;
+    const uint8_t *file = odroid_overlay_cache_file_in_flash(game_path, size, false);
+    if (!file) return NULL;
+    uintptr_t end = (uintptr_t)file + *size;
+    for (uintptr_t line = (uintptr_t)file & ~(uintptr_t)31; line < end; line += 32) *dccimvac = line;
+    __asm__ volatile("dsb" ::: "memory");
+    return file;
+}
+
 void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
 {
     (void)start_paused;                      /* a loaded state goes on at once */
@@ -1275,16 +1292,14 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
     if (game_kind == KIND_DISK || game_kind == KIND_TAPE)
         load_icon = odroid_settings_app_int32_get(LOAD_ICON_KEY, 1) != 0;
     if (game_kind == KIND_TAPE) {
-        /* read where the firmware maps it from the flash, as a cartridge */
-        uint32_t size = ACTIVE_FILE->size;
-        const uint8_t *tap = odroid_overlay_cache_file_in_flash(game_path, &size, false);
+        uint32_t size;
+        const uint8_t *tap = flash_file(&size);
         if (!tap || !cbm_tape_insert_image(tap, size, game_path)) fail("cannot use the tape", game_path);
         fast_tape = odroid_settings_app_int32_get(FAST_KEY, C64_FAST_TAPE_DEFAULT) != 0;
     }
     if (game_kind == KIND_CART) {
-        /* read where the firmware maps it from the flash (cached there once) */
-        uint32_t size = ACTIVE_FILE->size;
-        const uint8_t *crt = odroid_overlay_cache_file_in_flash(game_path, &size, false);
+        uint32_t size;
+        const uint8_t *crt = flash_file(&size);
         if (!crt || !cbm_cart_insert_image(crt, size, game_path)) fail("cannot use the cartridge", game_path);
     }
     c64_autostart = game_kind == KIND_CART ? AUTO_DONE : AUTO_BOOT;
