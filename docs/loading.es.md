@@ -9,7 +9,7 @@
   juego que guarda (récords, partidas) escribe el disco en la tarjeta unos
   segundos después de que pare la unidad, y al salir.
 - **Programas** (`.prg`, `.t64`): se ponen en memoria como haría LOAD, y RUN.
-  El arranque del C64 de antes pasa deprisa.
+  Antes de eso, el arranque del propio C64 pasa deprisa.
 - **Cartuchos** (`.crt`: normal, Ocean, Fun Play, Super Games, System 3,
   Dinamic, Magic Desk, Simons' BASIC, EasyFlash de solo lectura): arrancan
   solos. Se leen desde la flash, así que caben también los grandes.
@@ -43,11 +43,12 @@ Mientras se mueve la cinta, y mientras arranca el C64, este va todo lo rápido
 que puede la consola, sin sonido, y el núcleo pulsa C= por ti en FOUND. Una
 vez cargado, el juego va a su velocidad y con su sonido. Activado al
 principio; **Fast tape** en el menú de pausa lo quita (se recuerda).
-Desactivado, una cinta tarda lo que tardaba, con la música de su cargador.
+Desactivado, una cinta tarda lo mismo que en un C64 de verdad, con la música
+de su cargador.
 
 Tiempos en la consola con Fast tape activado, desde que arranca el C64 hasta
-que la cinta ha cargado (desactivado, van de menos de 3 minutos con Little
-Sara Sister a 11 con The Great Escape):
+que la cinta ha cargado (desactivado, van de minuto y medio con ZYRON a diez
+y medio con The Great Escape):
 
 | Cinta | Fast tape activado |
 |---|---|
@@ -59,18 +60,18 @@ Sara Sister a 11 con The Great Escape):
 
 ## Speed, para las demás cargas
 
-Una **Speed** por encima de 1x (la opción de retro-go en el menú de pausa,
-*Velocidad* si está en español, o PAUSE/SET + TIME) acelera las cargas que
-Fast disk deja como están, las que tienen música o imágenes en movimiento, lo
-que diga y lo que pueda la consola. Las que aceleran Fast disk y Fast tape
-van todo lo rápido que se puede a cualquier velocidad. Vuelve a 1x para
-jugar.
+Una **Speed** por encima de 1x (la opción de Retro-Go en el menú de pausa,
+*Velocidad* si está en español, o PAUSE/SET + TIME) también acelera las
+cargas que Fast disk deja como están, las que tienen música o imágenes en
+movimiento, y una cinta con Fast tape quitado, con su música. Las cargas que
+ya aceleran Fast disk o Fast tape van siempre todo lo rápido que puede la
+consola, diga lo que diga Speed. Vuelve a 1x para jugar.
 
 ## El icono de carga
 
 Mientras carga un disco (con la luz de la unidad encendida o el motor en
 marcha) sale un disquete pequeño en la esquina de abajo a la derecha de la
-pantalla, sobre el borde del C64; mientras se mueve una cinta, una cinta.
+pantalla, sobre el borde del C64; mientras se mueve una cinta, un casete.
 Desaparece en cuanto termina la carga. En la pantalla *Top*, que no deja
 borde abajo, sale en la esquina de arriba a la derecha. Activado al
 principio; **Load icon** en el menú de pausa lo quita (se recuerda).

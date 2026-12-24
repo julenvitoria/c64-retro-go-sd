@@ -22,7 +22,7 @@ missing* con un disco.
 
 ## Comprueba las tuyas
 
-- **En el navegador:** la sección *C64 ROMs* de
+- **En el navegador:** la sección *ROM del C64* de
   [G&W Game Prep](https://julenvitoria.github.io/game-prep-retro-go-sd/).
   Elige tus archivos y te dice qué ROM es cada uno, si vale y qué nombre
   ponerle. No se sube nada.

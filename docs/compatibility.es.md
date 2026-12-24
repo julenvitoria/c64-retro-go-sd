@@ -30,7 +30,7 @@ Init Exit, Summer Games, Trolley Follies, Turrican II.
 | algol.d64, atomheart.d64, captaincloudberry.d64, electricwarrior.d64, explodingfish.d64, gruniozerca.d64, gulp-disco.d64, icebloxplus.d64, joegunngold.d64, lumberjack.d64, mayhem-in-monsterland.d64, mazeofdeath.d64, nanakoincastle.d64, sentence.d64, sirababol.d64, snafu.d64 | título o partida | 50 f/s |
 | honeybee.d64, maniac-mansion-a.d64, quodinitexit.d64, summer-games.d64 | título o partida | 50 f/s, carga con Fast disk |
 | edge-of-disgrace-0.d64 (+1a, 1b con D8 del teclado) | demo; en 1a (metido cuando lo pide, sin pulsar tecla) sus partes siguen pasados los 13 minutos (hasta el 19-12-2026 una parte hacia el minuto 9 colgaba la CPU: los fotogramas duraban unos ciclos de más y el temporizador de la CIA 1 se desfasaba del raster; comprobado contra VICE 3.9) | 50 f/s en sus partes de sprites; en 1a (19-12-2026) casi todas las partes a 50 f/s y unas pocas pesadas a 45-48; y (19-12-2026, tras el arreglo) pasa de los 13 minutos a 50 f/s |
-| robocop2.crt | partida | 50 f/s; guardar, cargar y Reanudar comprobados |
+| robocop2.crt | partida | 50 f/s; guardar, cargar, y apagar y encender, comprobados |
 | itsmagic.d64 | pregunta «use the fastloader? (Y/N)» | espera esa tecla (teclado en pantalla) |
 | last-ninja-a.d64 | título, y luego falla la protección | necesita el .g64 del original |
 | winter-games.d64 | pregunta «PAL/NTSC fastload (Y/N)» | Y (escrita con el teclado en pantalla): su cargador rápido y luego la ceremonia a 50 f/s sin cortes de sonido; N también funciona |
@@ -41,7 +41,7 @@ Init Exit, Summer Games, Trolley Follies, Turrican II.
 | trolleyfollies.d64, turrican2-a.d64 | título o partida | 50 f/s, carga con Fast disk |
 | fleetfoot, gulp, gumdrop, jetdash, nighthold, prince-of-persia, shadow-of-the-beast, skyhop, sunrush, swarm, thorn, vexor, zyron (.crt) | título o partida | 50 f/s |
 | los 24 .prg (100box ... wtf) | título, menú o partida | 50 f/s |
-| lsstrilogy, tai-pan-a, v, zyron-cinta, great-escape (.tap) | carga y título o partida | 50 f/s una vez cargado, sin cortes de sonido. Con Fast tape (activado al principio) hasta el título o la partida: menú de Little Sara Sister 42 s, ZYRON 45 s, Tai-Pan 133 s, V 140 s, The Great Escape 240 s (19-12-2026, volumen 4); desactivado, como en la máquina: de menos de 3 minutos (Little Sara Sister) a 11 (The Great Escape) |
+| lsstrilogy, tai-pan-a, v, zyron-cinta, great-escape (.tap) | carga y título o partida | 50 f/s una vez cargado, sin cortes de sonido. Lo que tardan en cargar: [Cargar juegos](loading.es.md) |
 
 Notas:
 - shinobidenzero.prg: al acabar la partida, el disparo («rewind time»)
@@ -51,7 +51,7 @@ Notas:
   se quedan en un menú de texto esperando una tecla; el teclado en pantalla
   (GAME) la escribe.
 
-Reanudar (POWER en un juego y volver a encender): comprobado en la consola de
+Apagar en un juego (POWER) y volver a encender: comprobado en la consola de
 las dos maneras. Desde el modo de espera, el juego sigue desde la memoria;
 desde un arranque en frío, el núcleo carga `/data/off.sav` (171 KB para
 Robocop 2, 0,2 s) y sigue donde estaba.
@@ -67,41 +67,41 @@ v0.1.5 (20-12-2026, el disquete del icono redibujado): las mismas dos, a las
 mismas velocidades. v0.1.6 (la misma emulación, compilada por GitHub): igual.
 
 v0.1.7 (23-12-2026, los estados guardados nuevos): en la consola, Summer
-Games y la cinta de ZYRON van a las mismas velocidades. Guardar y cargar desde
-el menú de Retro-Go: un disco (Summer Games, 522 ms al guardar y 332 ms al
-cargar), una cinta (ZYRON, 141 y 90 ms) y un cartucho (Fleet Foot, 141 y
-91 ms). «Power off» en Atom Heart, abierto desde la lista, y luego POWER: la
-partida sigue donde estaba, y vuelve a guardar y cargar. Un estado de la
-v0.1.6 se rechaza con el aviso, el juego sigue y el archivo se queda como
-estaba.
+Games y la cinta de ZYRON van a las mismas velocidades. Guardar y cargar
+desde el menú de Retro-Go: un disco (Summer Games, 522 ms al guardar y 332 ms
+al cargar), una cinta (ZYRON, 141 y 90 ms) y un cartucho (Fleet Foot, 141 y
+91 ms). «Apagar» («Power off» en inglés) en Atom Heart, abierto desde la
+lista, y luego POWER: la partida sigue donde estaba, y vuelve a guardar y
+cargar. Un estado de la v0.1.6 se rechaza con el aviso, el juego sigue y el
+archivo se queda como estaba.
 
 La misma v0.1.7 en la consola con un Retro-Go SD más nuevo (v2.0.0-rc2-8):
-Summer Games se guardó y se cargó desde el menú de Retro-Go en plena carga del
-disco; después terminó de cargar y fue a 50 fotogramas por segundo. La cinta
-de ZYRON, igual, a media carga; Fleet Foot (cartucho) guardó y cargó; y
-«Power off» en Bapple-Ships, abierto desde la lista, y luego POWER: la misma
-pantalla, punto por punto. Con la
-v2.0.0-rc2 oficial solo se ha probado en el emulador (gwemu): la lista, el
-menú, guardar y cargar.
+Summer Games se guardó y se cargó desde el menú de Retro-Go en plena carga
+del disco; después terminó de cargar y fue a 50 fotogramas por segundo. La
+cinta de ZYRON, igual, a media carga; Fleet Foot (cartucho) guardó y cargó; y
+«Apagar» en Bapple-Ships, abierto desde la lista, y luego POWER: la misma
+pantalla, punto por punto. Con la v2.0.0-rc2 oficial solo se ha probado en el
+emulador (gwemu): la lista, el menú, guardar y cargar.
 
-v0.1.8 (24-12-2026, la opción Speed y cargas más rápidas), en la consola a
-volumen 0. Velocidades de 0.5x a 3x: Robocop 2, Mayhem in Monsterland, Prince
-of Persia, ZYRON, Fleet Foot, Swarm, Sunrush y Vexor mantienen todas las
-probadas, 3x con 50 imágenes por segundo; Shadow of the Beast llega a 2.8x,
-Turrican II a 2.1x, Last Ninja (cargando, con su música) a 2x y la demo Edge
-of Disgrace a entre 1.1x y 1.4x, con 27 a 35 imágenes por segundo. Ni un
-corte de sonido en ninguna, ni cambiando de velocidad una y otra vez en un
-juego (Robocop 2) y en plena carga de un disco y de una cinta (Turrican II,
-ZYRON).
+v0.1.8 (24 y 25-12-2026, la opción Speed y cargas más rápidas), en la consola
+a volumen 0. A 3x, jugando: Robocop 2, Mayhem in Monsterland, Prince of
+Persia, Shadow of the Beast, ZYRON, Fleet Foot, Swarm y Vexor la mantienen, y
+Sunrush llega a 2.9x; Turrican II llega a 2.1x. La demo Edge of Disgrace se
+queda entre 1.1x y 1.4x. Los ligeros muestran 50 imágenes por segundo y los
+pesados, de 27 a 34. 0.5x y 0.75x se probaron en Robocop 2, Turrican II y
+Edge of Disgrace. Ni un corte de sonido a ninguna velocidad, ni cambiando de
+velocidad una y otra vez en un juego (Robocop 2) y en plena carga de un disco
+y de una cinta (Turrican II, ZYRON).
 
 Cargas a 1x, v0.1.7 y v0.1.8, desde el arranque del C64 hasta el mismo
 fotograma del C64: Maniac Mansion 29,8 y 21,1 s, Summer Games 63,3 y 49,8 s,
-Turrican II 57,9 y 45,5 s, y Last Ninja, cuyo cargador tiene música, 56,0 y
-54,1 s (34,9 s a 2x). Hasta que la cinta ha cargado: ZYRON 37,9 y 30,4 s,
-Little Sara Sister 37,0 y 24,9 s; solo con la v0.1.8, Tai-Pan 91 s, V 115 s y
-The Great Escape 160 s.
+Turrican II 57,9 y 45,5 s, y Last Ninja, hasta un punto de su presentación,
+que tiene música, 56,0 y 54,1 s (34,9 s a 2x). Hasta que la cinta ha cargado:
+ZYRON 37,9 y 30,4 s, Little Sara Sister 37,0 y 24,9 s; solo con la v0.1.8,
+Tai-Pan 91 s, V 115 s y The Great Escape 160 s.
 
-Estados guardados y cargados a 3x (Robocop 2) y en plena carga de una cinta
-(ZYRON) y de un disco (Maniac Mansion), que después cargaron hasta el final.
-Speed en el menú de pausa, PAUSE/SET + TIME, y 1x con el teclado abierto:
-como deben.
+Estados guardados y cargados con la sonda de pruebas, no desde el menú, a 3x
+(Robocop 2) y en plena carga de una cinta (ZYRON) y de un disco (Maniac
+Mansion), que después cargaron hasta el final. Un estado guardado con la
+v0.1.7 (ZYRON) carga en la v0.1.8 y el juego sigue. Speed en el menú de
+pausa, PAUSE/SET + TIME, y 1x con el teclado abierto: como deben.

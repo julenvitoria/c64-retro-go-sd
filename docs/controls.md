@@ -32,16 +32,16 @@ border above and below the picture, so the game stays in view.
 
 ## The pause menu (PAUSE/SET, then Options)
 
-**Speed**, one of retro-go's own options, sets how fast the C64 runs: 0.5x,
+**Speed**, one of Retro-Go's own options, sets how fast the C64 runs: 0.5x,
 0.75x, 1x, 1.25x, 1.5x, 2x or 3x. PAUSE/SET + TIME goes from 1x to 1.5x, or
 to the speed it last brought you back from, and back, without the menu. The
-sound goes with it, lower or higher, as a tape does. When a game is too
-heavy for the speed chosen, it runs as fast as the console can. While the
-on-screen keyboard is open it runs at 1x at most, so that each press types
-its key once (a tape that loads goes on as fast). A game always starts at
-1x. For loads, see [Loading games](loading.md).
+sound goes with it, lower or higher, as a tape does. When a game is too heavy
+for the speed chosen, it runs as fast as the console can. While the on-screen
+keyboard is open it runs at 1x at most, so that each press types its key once
+(a load that Fast disk or Fast tape speeds up goes on as fast). A game always
+starts at 1x. For loads, see [Loading games](loading.md).
 
-Besides retro-go's own options:
+Besides Retro-Go's own options:
 
 - **Joystick:** port 2 or 1. Most games read port 2; Maniac Mansion and
   Zak McKracken read port 1.

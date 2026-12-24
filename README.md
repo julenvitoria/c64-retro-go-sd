@@ -83,8 +83,9 @@ original games, each as disk, cartridge, program and tape) and
 - **Pause menu** (PAUSE/SET, then *Options*): joystick port, where the
   picture sits on the screen, and the loading options (Fast disk, Fast tape,
   Load icon, the tape's PLAY/STOP and rewind).
-- **Speed**, retro-go's own option in the same menu, or PAUSE/SET + TIME:
-  the C64 from 0.5x to 3x, its sound with it.
+- **Speed**, Retro-Go's own option in the same menu: the C64 from 0.5x to 3x,
+  its sound with it. PAUSE/SET + TIME switches between 1x and another speed,
+  1.5x at first.
 
 All the details: [Controls and menus](docs/controls.md).
 
@@ -93,10 +94,10 @@ All the details: [Controls and menus](docs/controls.md).
 - A small **floppy** shows in the lower right corner while a disk loads, and
   a **cassette** while a tape moves. *Load icon* in the pause menu hides it.
 - **Fast disk** and **Fast tape** (both on at first) run the C64 as fast as
-  the console can while it loads: a tape that took 11 minutes takes under 3.
-  With *Fast tape* a tape loads without sound: turn it off to hear its
-  loader. A disk's loader with music or moving pictures keeps the machine's
-  speed, unless you raise it: a *Speed* over 1x hurries those too.
+  the console can while it loads: a tape that took over 10 minutes takes
+  under 3. With *Fast tape* a tape loads without sound: turn it off to hear
+  its loader. Disk loaders with music or moving pictures keep the machine's
+  speed; a *Speed* over 1x speeds those up too.
 
 More: [Loading games](docs/loading.md).
 
@@ -105,19 +106,20 @@ More: [Loading games](docs/loading.md).
 - **Games that save on their own disk** (high scores, positions) write the
   disk on the card a few seconds after the drive stops, and when you leave.
   Those saves stay through core updates.
-- **Save states**: save and load from the pause menu, and *Resume* (the game
-  is saved when the console powers off and goes on when you come back). From
-  v0.1.7 on, a state goes on loading after an update of the core or of
-  Retro-Go SD; those made by v0.1.6 and older are refused, with a notice.
+- **Save states**: save and load from the pause menu, or load from the game
+  list (*Resume game*). Turning the console off saves the game too, and it
+  goes on where it was when you turn it on again. From v0.1.7 on, a state
+  goes on loading after an update of the core or of Retro-Go SD; those made
+  by v0.1.6 and older are refused, with a notice.
 
 ## Compatibility
 
-Every file on the owner's card (81 disks, cartridges, programs and tapes)
+Every file on the author's card (81 disks, cartridges, programs and tapes)
 was started on the PC, and on the console too, all but the second sides of
-games on more than one disk. On the console they
-run at 50 frames a second with no sound gaps. Among them: Robocop 2, Prince
-of Persia (EasyFlash), Mayhem in Monsterland, Turrican II, Summer Games,
-Winter Games, Zak McKracken, and the demo Edge of Disgrace.
+games on more than one disk. On the console they run at 50 frames a second
+with no sound gaps. Among them: Robocop 2, Prince of Persia (EasyFlash),
+Mayhem in Monsterland, Turrican II, Summer Games, Winter Games, Zak
+McKracken, and the demo Edge of Disgrace.
 
 The full list: [Compatibility](docs/compatibility.md).
 

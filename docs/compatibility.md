@@ -2,7 +2,7 @@
 
 **English** | [Español](compatibility.es.md) · [Back to the README](../README.md)
 
-What runs: the games of the owner's card (2026-12-18, core 991b4c3 and
+What runs: the games of the author's card (2026-12-18, core 991b4c3 and
 v0.1.1, the same emulation; later releases checked again where noted).
 
 Two passes over the 81 files of the card's `/roms/c64`:
@@ -28,7 +28,7 @@ Follies, Turrican II.
 | algol.d64, atomheart.d64, captaincloudberry.d64, electricwarrior.d64, explodingfish.d64, gruniozerca.d64, gulp-disco.d64, icebloxplus.d64, joegunngold.d64, lumberjack.d64, mayhem-in-monsterland.d64, mazeofdeath.d64, nanakoincastle.d64, sentence.d64, sirababol.d64, snafu.d64 | title or play | 50 f/s |
 | honeybee.d64, maniac-mansion-a.d64, quodinitexit.d64, summer-games.d64 | title or play | 50 f/s, loads in Fast disk |
 | edge-of-disgrace-0.d64 (+1a, 1b by the keyboard's D8) | demo; on 1a (inserted when asked, no key needed) its parts run on past 13 minutes (until 2026-12-19 a part about 9 minutes in jammed the CPU: frames ran a few cycles long, so CIA 1's timer drifted against the raster; checked against VICE 3.9) | 50 f/s in its sprite parts; on 1a (2026-12-19) most parts at 50 f/s, a few heavy ones at 45-48, and (2026-12-19, after the fix) on past 13 minutes at 50 f/s |
-| robocop2.crt | play | 50 f/s; save, load and Resume checked |
+| robocop2.crt | play | 50 f/s; save, load, and power off and on checked |
 | itsmagic.d64 | asks "use the fastloader? (Y/N)" | waits for that key (on-screen keyboard) |
 | last-ninja-a.d64 | title, then the protection fails | needs the original's .g64 |
 | winter-games.d64 | asks "PAL/NTSC fastload (Y/N)" | Y (typed on the on-screen keyboard): its fast loader, then the ceremony at 50 f/s with no sound gap; N works too |
@@ -39,7 +39,7 @@ Follies, Turrican II.
 | trolleyfollies.d64, turrican2-a.d64 | title or play | 50 f/s, loads in Fast disk |
 | fleetfoot, gulp, gumdrop, jetdash, nighthold, prince-of-persia, shadow-of-the-beast, skyhop, sunrush, swarm, thorn, vexor, zyron (.crt) | title or play | 50 f/s |
 | the 24 .prg (100box ... wtf) | title, menu or play | 50 f/s |
-| lsstrilogy, tai-pan-a, v, zyron-cinta, great-escape (.tap) | load and title or play | 50 f/s once loaded, with no sound gap. Fast tape (on at first) to the title or play: Little Sara Sister's menu 42 s, ZYRON 45 s, Tai-Pan 133 s, V 140 s, The Great Escape 240 s (2026-12-19, volume 4); turned off, as on the machine: from under 3 minutes (Little Sara Sister) to 11 (The Great Escape) |
+| lsstrilogy, tai-pan-a, v, zyron-cinta, great-escape (.tap) | load and title or play | 50 f/s once loaded, with no sound gap. Loading times: [Loading games](loading.md) |
 
 Notes:
 - shinobidenzero.prg: at game over, fire ("rewind time") resets the C64 to
@@ -47,10 +47,9 @@ Notes:
 - Many of the small PRGs (Cout Games' 4 KB compo entries) sit at a text menu
   waiting for a key; the on-screen keyboard (GAME) types it.
 
-Resume (POWER in a game, then on again): checked on the console both ways.
-Woken from standby, the game goes on from memory; from a cold start the
-core loads `/data/off.sav` (171 KB for Robocop 2, 0.2 s) and goes on where
-it was.
+Power off in a game (POWER) and on again: checked on the console both ways.
+Woken from standby, the game goes on from memory; from a cold start the core
+loads `/data/off.sav` (171 KB for Robocop 2, 0.2 s) and goes on where it was.
 
 Every file of the card now measured on the console but the second sides
 (reached through D8).
@@ -78,23 +77,25 @@ screen, dot for dot. With the official
 v2.0.0-rc2 it was checked in the emulator only (gwemu): the list, the menu,
 saving and loading.
 
-v0.1.8 (2026-12-24, Speed and faster loads), on the console at volume 0.
-Speeds from 0.5x to 3x: Robocop 2, Mayhem in Monsterland, Prince of Persia,
-ZYRON, Fleet Foot, Swarm, Sunrush and Vexor keep each one tried, 3x with 50
-pictures a second; Shadow of the Beast gets to 2.8x, Turrican II to 2.1x,
-Last Ninja (loading, with its music) to 2x and the demo Edge of Disgrace to
-1.1x to 1.4x, with 27 to 35 pictures a second. No sound gap at any of them,
-nor with the speed changed over and over in a game (Robocop 2) and in the
-middle of a disk's and a tape's load (Turrican II, ZYRON).
+v0.1.8 (2026-12-24 and 25, Speed and faster loads), on the console at volume
+0. At 3x, in play: Robocop 2, Mayhem in Monsterland, Prince of Persia, Shadow
+of the Beast, ZYRON, Fleet Foot, Swarm and Vexor keep it, and Sunrush gets to
+2.9x; Turrican II gets to 2.1x. The demo Edge of Disgrace stays between 1.1x
+and 1.4x. The light ones show 50 pictures a second, the heavy ones 27 to 34.
+0.5x and 0.75x were tried in Robocop 2, Turrican II and Edge of Disgrace. No
+sound gap at any speed, nor with the speed changed over and over in a game
+(Robocop 2) and in the middle of a disk's and a tape's load (Turrican II,
+ZYRON).
 
 Loads at 1x, v0.1.7 and v0.1.8, from the C64's start to the same frame of the
 C64: Maniac Mansion 29.8 and 21.1 s, Summer Games 63.3 and 49.8 s, Turrican
-II 57.9 and 45.5 s, and Last Ninja, whose loader has music, 56.0 and 54.1 s
-(34.9 s at 2x). Until the tape has loaded: ZYRON 37.9 and 30.4 s, Little Sara
-Sister 37.0 and 24.9 s; v0.1.8 only, Tai-Pan 91 s, V 115 s and The Great
-Escape 160 s.
+II 57.9 and 45.5 s, and Last Ninja, to a point of its opening, which plays
+music, 56.0 and 54.1 s (34.9 s at 2x). Until the tape has loaded: ZYRON 37.9
+and 30.4 s, Little Sara Sister 37.0 and 24.9 s; v0.1.8 only, Tai-Pan 91 s, V
+115 s and The Great Escape 160 s.
 
-States saved and loaded at 3x (Robocop 2) and in the middle of a tape's load
-(ZYRON) and of a disk's (Maniac Mansion), which then loaded to the end. Speed
-in the pause menu, PAUSE/SET + TIME, and 1x while the keyboard is open: as
-they should be.
+States saved and loaded with the test probe, not from the menu, at 3x
+(Robocop 2) and in the middle of a tape's load (ZYRON) and of a disk's
+(Maniac Mansion), which then loaded to the end. A state saved by v0.1.7
+(ZYRON) loads in v0.1.8 and the game goes on. Speed in the pause menu,
+PAUSE/SET + TIME, and 1x while the keyboard is open: as they should be.

@@ -50,7 +50,7 @@ BASIC 901226-01, CHARGEN 901225-01 y el DOS de la 1541 325302-01 +
 901229-05**. La KERNAL rev. 2 y el DOS de la 1541-II también funcionan.
 
 Para comprobar las tuyas y saber qué nombre lleva cada una en la tarjeta,
-usa la sección *C64 ROMs* de
+usa la sección *ROM del C64* de
 [G&W Game Prep](https://julenvitoria.github.io/game-prep-retro-go-sd/) (en
 el navegador, no se sube nada) o
 [`tools/check_roms.py`](tools/check_roms.py). Todas las revisiones, con su
@@ -84,23 +84,23 @@ juegos originales, cada uno en disco, cartucho, programa y cinta) y
   está en español): el puerto del joystick, dónde queda la imagen en la
   pantalla y las opciones de carga (Fast disk, Fast tape, Load icon, y
   PLAY/STOP y rebobinar de la cinta).
-- **Speed** (*Velocidad* si Retro-Go está en español), la opción de retro-go
-  en ese mismo menú, o PAUSE/SET + TIME: el C64 de 0.5x a 3x, y el sonido con
-  él.
+- **Speed** (*Velocidad* si Retro-Go está en español), una opción de Retro-Go
+  en ese mismo menú: el C64 de 0.5x a 3x, y el sonido con él. PAUSE/SET +
+  TIME cambia entre 1x y otra velocidad, 1.5x la primera vez.
 
 Todos los detalles: [Controles y menús](docs/controls.es.md).
 
 ## Cargar
 
 - Mientras carga un disco sale un **disquete** pequeño en la esquina de abajo
-  a la derecha, y una **cinta** mientras se mueve la cinta. *Load icon* en el
+  a la derecha, y un **casete** mientras se mueve la cinta. *Load icon* en el
   menú de pausa lo quita.
 - **Fast disk** y **Fast tape** (los dos activados al principio) hacen que el
   C64 vaya todo lo rápido que puede la consola mientras carga: una cinta que
-  tardaba 11 minutos tarda menos de 3. Con *Fast tape* una cinta carga sin
-  sonido: quítalo para oír su cargador. Un cargador de disco con música o
-  imágenes en movimiento va a la velocidad de la máquina, salvo que la subas:
-  una *Speed* por encima de 1x acelera también esos.
+  tardaba más de 10 minutos tarda menos de 3. Con *Fast tape* una cinta carga
+  sin sonido: quítalo para oír su cargador. Los cargadores de disco con
+  música o imágenes en movimiento van a la velocidad de la máquina; una
+  *Speed* por encima de 1x también los acelera.
 
 Más: [Cargar juegos](docs/loading.es.md).
 
@@ -109,11 +109,12 @@ Más: [Cargar juegos](docs/loading.es.md).
 - **Los juegos que guardan en su propio disco** (récords, partidas) escriben
   el disco en la tarjeta unos segundos después de que pare la unidad, y al
   salir. Esas partidas se conservan al actualizar el núcleo.
-- **Estados guardados**: guardar y cargar desde el menú de pausa, y
-  *Continuar* (*Resume* en inglés: la partida se guarda al apagar la consola
-  y sigue al volver).
-  Desde la v0.1.7, un estado sigue cargando después de actualizar el núcleo o
-  Retro-Go SD; los hechos con la v0.1.6 o anteriores se rechazan con un aviso.
+- **Estados guardados**: guardar y cargar desde el menú de pausa, o cargar
+  desde la lista de juegos (*Continuar*, o *Resume game* en inglés). Al
+  apagar la consola la partida también se guarda, y al volver a encenderla
+  sigue donde estaba. Desde la v0.1.7, un estado sigue cargando después de
+  actualizar el núcleo o Retro-Go SD; los hechos con la v0.1.6 o anteriores
+  se rechazan con un aviso.
 
 ## Compatibilidad
 

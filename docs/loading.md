@@ -9,7 +9,7 @@
   that saves (high scores, positions) writes the disk on the card a few
   seconds after the drive stops, and when you leave.
 - **Programs** (`.prg`, `.t64`) are put in memory as LOAD would, then RUN.
-  The C64's own start before that passes fast.
+  Before that, the C64's own start-up goes by quickly.
 - **Cartridges** (`.crt`: normal, Ocean, Fun Play, Super Games, System 3,
   Dinamic, Magic Desk, Simons' BASIC, EasyFlash read-only) start by
   themselves. They are read from the flash, so large ones fit too.
@@ -39,12 +39,12 @@ pause menu turns it off (kept).
 While the tape moves, and while the C64 starts, it runs as fast as the
 console can, without sound, and C= is pressed for you at FOUND. Once loaded,
 the game runs at its own speed with its sound. On at first; **Fast tape** in
-the pause menu turns it off (kept). Turned off, a tape takes as long as it
-did, with its loader's music.
+the pause menu turns it off (kept). Turned off, a tape takes as long as on a
+real C64, with its loader's music.
 
 Times on the console with Fast tape on, from the C64's start until the tape
-has loaded (turned off, they go from under 3 minutes for Little Sara Sister
-to 11 for The Great Escape):
+has loaded (turned off, they go from a minute and a half for ZYRON to ten and
+a half for The Great Escape):
 
 | Tape | Fast tape on |
 |---|---|
@@ -56,11 +56,11 @@ to 11 for The Great Escape):
 
 ## Speed, for the other loads
 
-A **Speed** over 1x (retro-go's option in the pause menu, or PAUSE/SET +
-TIME) hurries the loads Fast disk leaves alone, those with music or moving
-pictures, as much as it says and the console can. The loads Fast disk and
-Fast tape hurry go as fast as they can at any speed. Put it back to 1x to
-play.
+A **Speed** over 1x (Retro-Go's option in the pause menu, or PAUSE/SET +
+TIME) also speeds up the loads that Fast disk leaves alone, those with music
+or moving pictures, and a tape with Fast tape off, its music with it. The
+loads that Fast disk or Fast tape already speed up always go as fast as the
+console can, whatever Speed says. Put it back to 1x to play.
 
 ## The load icon
 

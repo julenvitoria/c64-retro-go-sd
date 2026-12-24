@@ -19,11 +19,11 @@ contra el original en el PC, y sus tiempos contra
   cada fotograma tiene sus 20 ms enteros.
 - **Sonido:** el SID a 31200 Hz y en su tono: el remuestreo sigue el reloj
   del sonido frente al de la pantalla.
-- **Velocidad:** un C64 PAL, 50,125 fotogramas por segundo. A otra *Speed*,
-  o en una carga que aceleran Fast disk o Fast tape
+- **Velocidad:** un C64 PAL, 50,125 fotogramas por segundo. A otra *Speed*, o
+  en una carga que aceleran Fast disk o Fast tape
   ([`port/speed.h`](../port/speed.h)), cada refresco del panel vale tantos
   fotogramas del C64: uno se dibuja, y de los demás solo se calcula lo que la
-  máquina puede notar (los choques de sprites, no los puntos), así que 2x
+  máquina puede notar (los choques de sprites, no los píxeles), así que 2x
   cuesta menos del doble que 1x. Las muestras del SID suenan a la velocidad
   que se alcanza.
 - **Estados guardados:** un estado son los valores de la máquina uno a uno,
