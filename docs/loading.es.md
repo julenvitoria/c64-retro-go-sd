@@ -30,12 +30,12 @@ el juego aún carga puede dejarlo atascado. Mira
 ## Fast disk (carga rápida de disco)
 
 Mientras la unidad carga con la pantalla quieta y en silencio (LOADING, una
-pantalla vacía), el C64 va todo lo rápido que puede la consola, y solo se
-dibujan unos pocos de sus fotogramas. Un cargador con música o imágenes, o
-una demo que carga mientras se ve, va a la velocidad de la máquina. El
-arranque del C64 y la espera antes del `RUN`, hasta que para la unidad, pasan
-igual de rápido. Activado al principio; **Fast disk** en el menú de pausa lo
-quita (se recuerda).
+pantalla vacía, una imagen fija), el C64 va todo lo rápido que puede la
+consola, y solo se dibujan unos pocos de sus fotogramas. Un cargador con
+música o imágenes en movimiento, o una demo que carga mientras se ve, va a la
+velocidad de la máquina. El arranque del C64 y la espera antes del `RUN`,
+hasta que para la unidad, pasan igual de rápido. Activado al principio;
+**Fast disk** en el menú de pausa lo quita (se recuerda).
 
 ## Fast tape (carga rápida de cinta)
 
@@ -59,11 +59,12 @@ Great Escape):
 
 ## Speed, para las demás cargas
 
-Una **Speed** por encima de 1x (la opción de retro-go en el menú de pausa, o
-PAUSE/SET + TIME) acelera las cargas que Fast disk deja como están, las que
-tienen música o imágenes, lo que diga y lo que pueda la consola. Las que
-aceleran Fast disk y Fast tape van todo lo rápido que se puede a cualquier
-velocidad. Vuelve a 1x para jugar.
+Una **Speed** por encima de 1x (la opción de retro-go en el menú de pausa,
+*Velocidad* si está en español, o PAUSE/SET + TIME) acelera las cargas que
+Fast disk deja como están, las que tienen música o imágenes en movimiento, lo
+que diga y lo que pueda la consola. Las que aceleran Fast disk y Fast tape
+van todo lo rápido que se puede a cualquier velocidad. Vuelve a 1x para
+jugar.
 
 ## El icono de carga
 

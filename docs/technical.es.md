@@ -52,10 +52,13 @@ compila con `make runners` y el núcleo de la consola, sin las pruebas.
 
 - [`third_party/`](../third_party): la emulación de esp32cbm y el 6502 de
   esp32emu tal como los tiene upstream ([`tools/vendor_cbm.py`](../tools/vendor_cbm.py)),
-  más [`patches/cbm-console.patch`](../patches/cbm-console.patch): cada
-  cambio tras un define apagado por defecto -- los discos pista a pista
-  (252 KB menos por D64), la imagen de 320 x 240 dibujada directamente en la
-  pantalla, los cartuchos leídos en su sitio, los enganches del datasette.
+  más [`patches/cbm-console.patch`](../patches/cbm-console.patch): casi todo
+  tras defines apagados por defecto -- los discos pista a pista (252 KB menos
+  por D64), la imagen de 320 x 240 dibujada directamente en la pantalla, los
+  cartuchos leídos en su sitio, los enganches del datasette -- y algunos
+  arreglos en todas las compilaciones: fotogramas de 19.656 ciclos exactos,
+  la línea de barrido leída al final de una línea, los sprites en el borde y
+  la comprobación de las líneas ya dibujadas.
 - [`src/tape.c`](../src/tape.c): el datasette, escrito para este núcleo.
 - [`src/state.c`](../src/state.c): el archivo de los estados guardados, escrito para este núcleo.
 - [`port/`](../port): la parte de la consola -- pantalla, sonido, botones,

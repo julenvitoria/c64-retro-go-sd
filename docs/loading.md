@@ -27,12 +27,12 @@ is still loading can leave it stuck. See [Controls and menus](controls.md).
 
 ## Fast disk
 
-While the drive loads at a still, silent screen (LOADING, a blank screen),
-the C64 runs as fast as the console can, only a few of its frames drawn. A
-loader with music or pictures, or a demo that loads as it plays, keeps the
-machine's speed. The C64's own start and the wait before `RUN`, for the
-drive to stop, pass as fast. On at first; **Fast disk** in the pause menu
-turns it off (kept).
+While the drive loads at a still, silent screen (LOADING, a blank screen, a
+still picture), the C64 runs as fast as the console can, only a few of its
+frames drawn. A loader with music or moving pictures, or a demo that loads as
+it plays, keeps the machine's speed. The C64's own start and the wait before
+`RUN`, for the drive to stop, pass as fast. On at first; **Fast disk** in the
+pause menu turns it off (kept).
 
 ## Fast tape
 
@@ -57,7 +57,7 @@ Escape):
 ## Speed, for the other loads
 
 A **Speed** over 1x (retro-go's option in the pause menu, or PAUSE/SET +
-TIME) hurries the loads Fast disk leaves alone, those with music or
+TIME) hurries the loads Fast disk leaves alone, those with music or moving
 pictures, as much as it says and the console can. The loads Fast disk and
 Fast tape hurry go as fast as they can at any speed. Put it back to 1x to
 play.

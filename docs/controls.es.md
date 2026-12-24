@@ -32,15 +32,16 @@ de arriba y de abajo, así que el juego sigue a la vista.
 
 ## El menú de pausa (PAUSE/SET, y luego Options)
 
-**Speed** (velocidad), una de las opciones de retro-go, dice a qué velocidad
-va el C64: 0.5x, 0.75x, 1x, 1.25x, 1.5x, 2x o 3x. PAUSE/SET + TIME pasa de
-1x a 1.5x, o a la velocidad de la que volviste la última vez con ese atajo, y
-vuelve, sin abrir el menú. El sonido va con ella, más grave o más agudo, como
-el de una cinta. Si un juego pesa demasiado para la velocidad elegida, va
-todo lo rápido que puede la consola. Con el teclado en pantalla abierto va
-como mucho a 1x, para que cada pulsación escriba su tecla una sola vez (una
-cinta que carga sigue igual de rápido). Un juego empieza siempre a 1x. Para
-las cargas, mira [Cargar juegos](loading.es.md).
+**Speed**, una de las opciones de retro-go (con Retro-Go en español sale como
+*Velocidad*, dentro de *Opciones*), dice a qué velocidad va el C64: 0.5x,
+0.75x, 1x, 1.25x, 1.5x, 2x o 3x. PAUSE/SET + TIME pasa de 1x a 1.5x, o a la
+velocidad de la que volviste la última vez con ese atajo, y vuelve, sin abrir
+el menú. El sonido va con ella, más grave o más agudo, como el de una cinta.
+Si un juego pesa demasiado para la velocidad elegida, va todo lo rápido que
+puede la consola. Con el teclado en pantalla abierto va como mucho a 1x, para
+que cada pulsación escriba su tecla una sola vez (una cinta que carga sigue
+igual de rápido). Un juego empieza siempre a 1x. Para las cargas, mira
+[Cargar juegos](loading.es.md).
 
 Además de las opciones de retro-go:
 

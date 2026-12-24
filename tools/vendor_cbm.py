@@ -20,8 +20,9 @@ Not copied: the ESP32 board code (esp32cbm's main/, esp32emu's boards,
 display, network...).
 
 third_party/UPSTREAM records the commits. Then patches/*.patch are applied,
-in name order: what the console needs changed, each behind a define that is
-off by default. To change one: edit third_party/, then write the patch again
+in name order: what the console needs changed, most of it behind defines that
+are off by default (the entries that name none are in every build). To change
+one: edit third_party/, then write the patch again
 from the pristine copy (git diff <the vendoring commit> -- third_party/cbm
 third_party/esp32emu).
 
@@ -74,6 +75,11 @@ patches/cbm-console.patch:
   line drawn before it (its priority and $D01F): there are none there. It
   also depended on which lines had been skipped, so a loaded state's first
   frame could differ.
+- cbm.c: a frame starts where the last one ends, exactly 19,656 cycles on,
+  not where its last instruction did: timers set against the raster stay in
+  step with it (Edge of Disgrace jammed the CPU about 9 minutes in).
+- vic.c: an instruction that starts at a line's last cycles reads the next
+  line's number in $D011 and $D012: the counter has moved on by then.
 - CBM_NO_HOST_DIAG: vic.c's host diagnostics (CBM_VIC_DIAG, a getenv and
   counters on every line and register write) left out of a build that is
   neither the ESP32's nor the PC runner's.

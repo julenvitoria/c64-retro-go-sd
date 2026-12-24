@@ -49,10 +49,12 @@ and the console core, not the tests.
 
 - [`third_party/`](../third_party): esp32cbm's emulation and esp32emu's 6502
   as upstream has them ([`tools/vendor_cbm.py`](../tools/vendor_cbm.py)),
-  plus [`patches/cbm-console.patch`](../patches/cbm-console.patch): each
-  change behind a define that is off by default -- disks made a track at a
-  time (252 KB less for a D64), the 320 x 240 frame drawn straight into the
-  LCD, cartridges read in place, the datasette's hooks.
+  plus [`patches/cbm-console.patch`](../patches/cbm-console.patch): most of
+  it behind defines that are off by default -- disks made a track at a time
+  (252 KB less for a D64), the 320 x 240 frame drawn straight into the LCD,
+  cartridges read in place, the datasette's hooks -- and some fixes in every
+  build: frames exactly 19,656 cycles apart, the raster line read at a line's
+  end, sprites in the border, the check for lines already drawn.
 - [`src/tape.c`](../src/tape.c): the datasette, written for this core.
 - [`src/state.c`](../src/state.c): the save states' file, written for this core.
 - [`port/`](../port): the console side -- screen, sound, buttons, the heap,

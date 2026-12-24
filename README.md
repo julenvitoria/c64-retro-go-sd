@@ -94,8 +94,9 @@ All the details: [Controls and menus](docs/controls.md).
   a **cassette** while a tape moves. *Load icon* in the pause menu hides it.
 - **Fast disk** and **Fast tape** (both on at first) run the C64 as fast as
   the console can while it loads: a tape that took 11 minutes takes about 4.
-  A loader with music or pictures keeps the machine's speed, unless you
-  raise it: a *Speed* over 1x hurries those too.
+  With *Fast tape* a tape loads without sound: turn it off to hear its
+  loader. A disk's loader with music or moving pictures keeps the machine's
+  speed, unless you raise it: a *Speed* over 1x hurries those too.
 
 More: [Loading games](docs/loading.md).
 

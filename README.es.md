@@ -80,11 +80,13 @@ juegos originales, cada uno en disco, cartucho, programa y cinta) y
   de abajo, así que el juego sigue a la vista. Su tecla **D8** cambia el
   disco de la unidad 8, para juegos de varios discos: hazlo solo cuando el
   juego pida la siguiente cara.
-- **Menú de pausa** (PAUSE/SET, y luego *Options*): el puerto del joystick,
-  dónde queda la imagen en la pantalla y las opciones de carga (Fast disk,
-  Fast tape, Load icon, y PLAY/STOP y rebobinar de la cinta).
-- **Speed** (velocidad), la opción de retro-go en ese mismo menú, o
-  PAUSE/SET + TIME: el C64 de 0.5x a 3x, y el sonido con él.
+- **Menú de pausa** (PAUSE/SET, y luego *Options*, u *Opciones* si Retro-Go
+  está en español): el puerto del joystick, dónde queda la imagen en la
+  pantalla y las opciones de carga (Fast disk, Fast tape, Load icon, y
+  PLAY/STOP y rebobinar de la cinta).
+- **Speed** (*Velocidad* si Retro-Go está en español), la opción de retro-go
+  en ese mismo menú, o PAUSE/SET + TIME: el C64 de 0.5x a 3x, y el sonido con
+  él.
 
 Todos los detalles: [Controles y menús](docs/controls.es.md).
 
@@ -95,9 +97,10 @@ Todos los detalles: [Controles y menús](docs/controls.es.md).
   menú de pausa lo quita.
 - **Fast disk** y **Fast tape** (los dos activados al principio) hacen que el
   C64 vaya todo lo rápido que puede la consola mientras carga: una cinta que
-  tardaba 11 minutos tarda unos 4. Un cargador con música o imágenes va a la
-  velocidad de la máquina, salvo que la subas: una *Speed* por encima de 1x
-  acelera también esos.
+  tardaba 11 minutos tarda unos 4. Con *Fast tape* una cinta carga sin
+  sonido: quítalo para oír su cargador. Un cargador de disco con música o
+  imágenes en movimiento va a la velocidad de la máquina, salvo que la subas:
+  una *Speed* por encima de 1x acelera también esos.
 
 Más: [Cargar juegos](docs/loading.es.md).
 
@@ -107,7 +110,8 @@ Más: [Cargar juegos](docs/loading.es.md).
   el disco en la tarjeta unos segundos después de que pare la unidad, y al
   salir. Esas partidas se conservan al actualizar el núcleo.
 - **Estados guardados**: guardar y cargar desde el menú de pausa, y
-  *Reanudar* (la partida se guarda al apagar la consola y sigue al volver).
+  *Continuar* (*Resume* en inglés: la partida se guarda al apagar la consola
+  y sigue al volver).
   Desde la v0.1.7, un estado sigue cargando después de actualizar el núcleo o
   Retro-Go SD; los hechos con la v0.1.6 o anteriores se rechazan con un aviso.
 
