@@ -60,5 +60,5 @@ and the console core, not the tests.
 - [`src/state.c`](../src/state.c): the save states' file, written for this core.
 - [`port/`](../port): the console side -- screen, sound, buttons, the heap,
   autostart, the load icon.
-- [`tests/regress.py`](../tests/regress.py), [`tests/speed_test.c`](../tests/speed_test.c):
-  what `make test` runs.
+- [`tests/regress.py`](../tests/regress.py), [`tests/speed_test.c`](../tests/speed_test.c),
+  [`tests/sid_test.c`](../tests/sid_test.c): what `make test` runs.

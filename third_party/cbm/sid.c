@@ -278,12 +278,17 @@ static struct {
 static void filter_coefficients(void)
 {
     uint16_t fc = (ren.reg[0x15] & 7) | (ren.reg[0x16] << 3);
+    int res = ren.reg[0x17] >> 4;
     float hz = 30.0f + fc * 5.8f;           /* 8580-like, 30 Hz - 12 kHz */
+    /* Past f * f + 2 * f * q = 4 the filter runs away to infinity, and no
+     * sound comes out of it again: 1.03 at resonance 0, 1.13 at 1
+     */
+    float top = res == 0 ? 1.0f : res == 1 ? 1.1f : 1.2f;
     ren.f = 2.0f * sinf(3.14159265f * hz / CBM_AUDIO_HZ);
-    if (ren.f > 1.2f) {
-        ren.f = 1.2f;
+    if (ren.f > top) {
+        ren.f = top;
     }
-    ren.q = 1.0f / (0.707f + (ren.reg[0x17] >> 4) / 15.0f * 2.0f);
+    ren.q = 1.0f / (0.707f + res / 15.0f * 2.0f);
 }
 
 static void synth_write(uint8_t reg, uint8_t v)
@@ -453,6 +458,10 @@ void sid_state(cbm_state_t *s)
     if (state_loading(s)) {
         sid.head = sid.tail = 0;
         filter_coefficients();
+        /* a state saved after the filter ran away (up to v0.1.7) */
+        if (!(fabsf(ren.lp) < 1e6f && fabsf(ren.bp) < 1e6f)) {
+            ren.lp = ren.bp = 0;
+        }
     }
     for (uint32_t i = 0; i < n && state_ok(s); i++) {
         sid_event_t e = { 0 };

@@ -8,7 +8,8 @@
 #                    datasette (CBM_TAPE: CBM_TAPE=file.tap, script "tape play")
 #   make runners     both runners (the PC builds), without the tests
 #   make test        both runners, then tests/speed_test.c (the pause menu's
-#                    Speed) and tests/regress.py: the console's build against
+#                    Speed), tests/sid_test.c (the sound chip's filter) and
+#                    tests/regress.py: the console's build against
 #                    esp32cbm's, screens and disks, states. It needs your own
 #                    ROMs in build/roms (c64basic.rom, c64kernal.rom,
 #                    c64chargen.rom, 1541.rom; or C64_ROMS=folder): none are
@@ -61,11 +62,15 @@ runners:
 $(BUILD)/speed_test: tests/speed_test.c port/speed.h
 	$(CC) -O2 -Wall -Wextra -Iport $< -lm -o $@
 
-test: runners $(BUILD)/speed_test
+$(BUILD)/sid_test: tests/sid_test.c $(CBM)/sid.c $(CBM)/cbm_internal.h
+	$(CC) -O2 -Wall -Wno-unused-parameter $(DEFS) $(INC) $< -lm -o $@
+
+test: runners $(BUILD)/speed_test $(BUILD)/sid_test
 	$(BUILD)/speed_test > $(BUILD)/speed_test.txt || { grep BAD $(BUILD)/speed_test.txt; exit 1; }
+	$(BUILD)/sid_test
 	python3 tests/regress.py
 
 clean:
-	rm -rf $(BUILD)/obj $(BUILD)/cbm_host $(BUILD)/crop $(BUILD)/speed_test $(BUILD)/speed_test.txt
+	rm -rf $(BUILD)/obj $(BUILD)/cbm_host $(BUILD)/crop $(BUILD)/speed_test $(BUILD)/speed_test.txt $(BUILD)/sid_test
 
 .PHONY: all runners test clean

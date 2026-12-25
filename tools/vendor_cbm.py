@@ -89,6 +89,10 @@ patches/cbm-console.patch:
   (128 KB; the console drains it every frame: 2048, 32 KB), and cbm_init()
   failing when the sound is on and the queue could not be had -- it ran
   on, every write to the SID dropped, silent.
+- sid.c: the filter's cutoff stops lower at resonance 0 and 1, where the
+  filter ran away to infinity (from 5.3 kHz up at resonance 0) and any tune
+  that used it afterwards was silent: Little Sara Sister 2's game over. A
+  state saved like that loads with the filter empty. tests/sid_test.c.
 - M6502_SOFT_INLINE: the 6502 core's helpers plain `static inline`, not
   always_inline: GCC makes it 45 KB on the console instead of 177 (it
   fits the ITCM; the PC runner's screens are the same).

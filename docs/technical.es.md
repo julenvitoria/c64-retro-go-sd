@@ -64,5 +64,5 @@ compila con `make runners` y el núcleo de la consola, sin las pruebas.
 - [`src/state.c`](../src/state.c): el archivo de los estados guardados, escrito para este núcleo.
 - [`port/`](../port): la parte de la consola -- pantalla, sonido, botones,
   la memoria, el arranque automático, el icono de carga.
-- [`tests/regress.py`](../tests/regress.py), [`tests/speed_test.c`](../tests/speed_test.c):
-  lo que ejecuta `make test`.
+- [`tests/regress.py`](../tests/regress.py), [`tests/speed_test.c`](../tests/speed_test.c),
+  [`tests/sid_test.c`](../tests/sid_test.c): lo que ejecuta `make test`.
