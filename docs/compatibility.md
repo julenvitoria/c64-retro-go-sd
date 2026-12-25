@@ -99,3 +99,7 @@ States saved and loaded with the test probe, not from the menu, at 3x
 (Maniac Mansion), which then loaded to the end. A state saved by v0.1.7
 (ZYRON) loads in v0.1.8 and the game goes on. Speed in the pause menu,
 PAUSE/SET + TIME, and 1x while the keyboard is open: as they should be.
+
+Under Retro-Go v2.0.0 (2026-12-25): states saved from the pause menu show the
+game in their preview (Gulp), fire on B (Sunrush, Gulp), ZYRON at 3.0x and
+Sunrush at 2.8x, no sound gap.

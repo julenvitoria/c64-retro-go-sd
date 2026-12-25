@@ -105,3 +105,7 @@ Estados guardados y cargados con la sonda de pruebas, no desde el menú, a 3x
 Mansion), que después cargaron hasta el final. Un estado guardado con la
 v0.1.7 (ZYRON) carga en la v0.1.8 y el juego sigue. Speed en el menú de
 pausa, PAUSE/SET + TIME, y 1x con el teclado abierto: como deben.
+
+Con Retro-Go v2.0.0 (25-12-2026): los estados guardados desde el menú de pausa
+muestran el juego en su miniatura (Gulp), el disparo en B (Sunrush, Gulp),
+ZYRON a 3,0x y Sunrush a 2,8x, sin huecos de sonido.
