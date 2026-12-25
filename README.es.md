@@ -69,8 +69,8 @@ juegos originales, cada uno en disco, cartucho, programa y cinta) y
 
 | Game & Watch | C64 |
 |---|---|
-| Cruceta, A | joystick en el puerto 2, A es disparo (puerto 1 desde el menú de pausa) |
-| B | ESPACIO |
+| Cruceta, B | joystick en el puerto 2, B es disparo (puerto 1 desde el menú de pausa) |
+| A | ESPACIO |
 | TIME | RETURN |
 | GAME | el teclado en pantalla |
 | START, SELECT (consola Zelda) | F1, RUN/STOP |
@@ -81,9 +81,10 @@ juegos originales, cada uno en disco, cartucho, programa y cinta) y
   disco de la unidad 8, para juegos de varios discos: hazlo solo cuando el
   juego pida la siguiente cara.
 - **Menú de pausa** (PAUSE/SET, y luego *Options*, u *Opciones* si Retro-Go
-  está en español): el puerto del joystick, dónde queda la imagen en la
-  pantalla y las opciones de carga (Fast disk, Fast tape, Load icon, y
-  PLAY/STOP y rebobinar de la cinta).
+  está en español): el puerto del joystick, el botón de disparo (B, o A como
+  hasta la v0.1.7), dónde queda la imagen en la pantalla y las opciones de
+  carga (Fast disk, Fast tape, Load icon, y PLAY/STOP y rebobinar de la
+  cinta).
 - **Speed** (*Velocidad* si Retro-Go está en español), una opción de Retro-Go
   en ese mismo menú: el C64 de 0.5x a 3x, y el sonido con él. PAUSE/SET +
   TIME cambia entre 1x y otra velocidad, 1.5x la primera vez.

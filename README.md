@@ -69,8 +69,8 @@ original games, each as disk, cartridge, program and tape) and
 
 | Game & Watch | C64 |
 |---|---|
-| D-pad, A | joystick in port 2, A is fire (port 1 from the pause menu) |
-| B | SPACE |
+| D-pad, B | joystick in port 2, B is fire (port 1 from the pause menu) |
+| A | SPACE |
 | TIME | RETURN |
 | GAME | the on-screen keyboard |
 | START, SELECT (Zelda console) | F1, RUN/STOP |
@@ -80,9 +80,10 @@ original games, each as disk, cartridge, program and tape) and
   below the picture, so the game stays in view. Its **D8** key changes the
   disk in drive 8, for games on more than one disk: do it only when the game
   asks for the next side.
-- **Pause menu** (PAUSE/SET, then *Options*): joystick port, where the
-  picture sits on the screen, and the loading options (Fast disk, Fast tape,
-  Load icon, the tape's PLAY/STOP and rewind).
+- **Pause menu** (PAUSE/SET, then *Options*): joystick port, the fire
+  button (B, or A as up to v0.1.7), where the picture sits on the screen, and
+  the loading options (Fast disk, Fast tape, Load icon, the tape's PLAY/STOP
+  and rewind).
 - **Speed**, Retro-Go's own option in the same menu: the C64 from 0.5x to 3x,
   its sound with it. PAUSE/SET + TIME switches between 1x and another speed,
   1.5x at first.

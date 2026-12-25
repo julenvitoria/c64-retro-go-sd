@@ -156,12 +156,89 @@ static void frame_end(void)
     if (++n % REFRESH_FRAMES < CBM_FRAME_SLOTS) again[n % REFRESH_FRAMES] = true;
 }
 
+/* The picture under the pause menu. Each time the menu draws itself it clears
+   the back buffer, asks for the picture there, darkens it and draws over it:
+   from its second turn on neither buffer has the picture (it was black
+   behind the menu, and in the preview of a state saved from it). So the
+   first turn, with the last frame still whole in its buffer, keeps a copy,
+   let go when the menu closes: 4 bits a pixel and the 16 first colours met
+   (the VIC has 16; the on-screen keyboard and the volume bar add a few: past
+   16, the nearest), in blocks of 2.5 KB, as the heap may be in pieces */
+#define KEPT_LINES  16
+#define KEPT_BLOCKS (LCD_H / KEPT_LINES)
+#define KEPT_BYTES  (KEPT_LINES * LCD_W / 2)
+_Static_assert(LCD_H % KEPT_LINES == 0, "whole blocks");
+static uint8_t *kept[KEPT_BLOCKS];
+static uint16_t kept_colour[16];
+volatile uint32_t c64_kept, c64_not_kept;   /* (for a probe) pictures kept, and those there was no memory for */
+
+static void picture_let_go(void)
+{
+    for (int i = 0; i < KEPT_BLOCKS; i++) {
+        free(kept[i]);
+        kept[i] = NULL;
+    }
+}
+
+static int kept_index(uint16_t c, int *colours)
+{
+    int best = 0, least = INT32_MAX;
+    for (int i = 0; i < *colours; i++) {
+        int r = (c >> 11) - (kept_colour[i] >> 11), b = (c & 31) - (kept_colour[i] & 31);
+        int g = ((c >> 5 & 63) - (kept_colour[i] >> 5 & 63)) / 2, d = r * r + g * g + b * b;
+        if (kept_colour[i] == c) return i;
+        if (d < least) {
+            least = d;
+            best = i;
+        }
+    }
+    if (*colours == 16) return best;
+    kept_colour[*colours] = c;
+    return (*colours)++;
+}
+
+static bool picture_keep(void)
+{
+    if (kept[0]) return true;
+    if (!drawn) return false;
+    for (int i = 0; i < KEPT_BLOCKS; i++) {
+        if ((kept[i] = malloc(KEPT_BYTES))) continue;
+        picture_let_go();
+        c64_not_kept++;
+        return false;
+    }
+    const uint16_t *p = drawn;
+    int colours = 0, index = kept_index(*p, &colours);
+    uint16_t last = *p;
+    for (int i = 0; i < KEPT_BLOCKS; i++) {
+        for (int k = 0; k < KEPT_BYTES; k++) {
+            if (*p != last) index = kept_index(last = *p, &colours);
+            int high = index;
+            p++;
+            if (*p != last) index = kept_index(last = *p, &colours);
+            p++;
+            kept[i][k] = (uint8_t)(high << 4 | index);
+        }
+    }
+    c64_kept++;
+    return true;
+}
+
 /* the pause menu repaints over the last frame: put it in the back buffer;
    both buffers are drawn over */
 static void repaint(void)
 {
     uint16_t *fb = lcd_get_active_buffer();
-    if (drawn && drawn != fb) memcpy(fb, drawn, LCD_W * LCD_H * sizeof(uint16_t));
+    if (picture_keep()) {
+        for (int i = 0; i < KEPT_BLOCKS; i++) {
+            for (int k = 0; k < KEPT_BYTES; k++) {
+                *fb++ = kept_colour[kept[i][k] >> 4];
+                *fb++ = kept_colour[kept[i][k] & 15];
+            }
+        }
+    } else if (drawn && drawn != fb) {
+        memcpy(fb, drawn, LCD_W * LCD_H * sizeof(uint16_t));
+    }
     for (int i = 0; i < CBM_FRAME_SLOTS; i++) forget[i] = true;
 }
 
@@ -427,11 +504,12 @@ static void audio_pace(int most)
 
 /* ------------------------------------------------------------------- input */
 
-/* D-pad and A: the joystick (port 2, or 1 from the pause menu). B: SPACE.
-   TIME: RETURN. GAME: the on-screen keyboard (osk.c), every other key; while
+/* D-pad and B: the joystick (port 2, or 1 from the pause menu). A: SPACE.
+   The pause menu changes the two over (up to v0.1.7 A was fire). TIME: RETURN. GAME: the on-screen keyboard (osk.c), every other key; while
    it is open the buttons are its. On the Zelda console START is F1 and
    SELECT RUN/STOP. PAUSE/SET stays the firmware's menu. */
 static int joy_port = 2;
+static bool fire_b = true;
 static bool input_anew;                     /* a state was loaded: what is held now, sent again */
 
 enum { KEY_RETURN = 1, KEY_F1 = 4, KEY_SPACE = 60, KEY_CBM = 61, KEY_RUN_STOP = 63 };
@@ -460,7 +538,7 @@ static void input(const odroid_gamepad_state_t *joy)
         if (joy->values[ODROID_INPUT_DOWN])  bits |= CBM_JOY_DOWN;
         if (joy->values[ODROID_INPUT_LEFT])  bits |= CBM_JOY_LEFT;
         if (joy->values[ODROID_INPUT_RIGHT]) bits |= CBM_JOY_RIGHT;
-        if (joy->values[ODROID_INPUT_A])     bits |= CBM_JOY_FIRE;
+        if (joy->values[fire_b ? ODROID_INPUT_B : ODROID_INPUT_A]) bits |= CBM_JOY_FIRE;
     }
     static uint8_t last_bits = 0xFF;
     static int last_port;
@@ -476,8 +554,8 @@ static void input(const odroid_gamepad_state_t *joy)
         last_bits = bits;
         last_port = joy_port;
     }
-    static const struct { uint8_t button, key; } keys[] = {
-        { ODROID_INPUT_B, KEY_SPACE },
+    const struct { uint8_t button, key; } keys[] = {
+        { fire_b ? ODROID_INPUT_A : ODROID_INPUT_B, KEY_SPACE },
         { ODROID_INPUT_SELECT, KEY_RETURN },/* TIME */
         { ODROID_INPUT_X, KEY_F1 },         /* Zelda START */
         { ODROID_INPUT_Y, KEY_RUN_STOP },   /* Zelda SELECT */
@@ -559,6 +637,21 @@ static bool joy_port_cb(odroid_dialog_choice_t *option, odroid_dialog_event_t ev
         cfg_save();
     }
     snprintf(option->value, 8, "Port %d", joy_port);
+    return false;
+}
+
+/* The button that is fire, B or A; the other is SPACE. Kept for all games */
+#define FIRE_KEY "C64FireB"
+static char fire_value[4];
+
+static bool fire_cb(odroid_dialog_choice_t *option, odroid_dialog_event_t event, uint32_t repeat)
+{
+    (void)repeat;
+    if (event == ODROID_DIALOG_PREV || event == ODROID_DIALOG_NEXT || event == ODROID_DIALOG_ENTER) {
+        fire_b = !fire_b;
+        odroid_settings_app_int32_set(FIRE_KEY, fire_b);
+    }
+    snprintf(option->value, 4, "%s", fire_b ? "B" : "A");
     return false;
 }
 
@@ -1110,6 +1203,7 @@ static bool load_state(const char *path)
     if (c64_stage != ST_RUNNING && c64_stage != ST_LOADED) return false;
     static const char *const why[] = { "", "no file", "damaged file", "another version", "another game", "half read" };
     cbm_state_opts_t o = state_opts();
+    picture_let_go();                       /* (a disk's tracks may need the memory) */
     audio_release();
     uint32_t t0 = HAL_GetTick();
     int r = cbm_state_load(path, &o);
@@ -1136,6 +1230,7 @@ static bool load_state(const char *path)
 
 static void core_shutdown(void)
 {
+    picture_let_go();
     if (c64_stage == ST_RUNNING) disk_flush_when_quiet(true);
 }
 
@@ -1278,6 +1373,7 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
     osk_init(cfg.chargen);
     cfg_paths(game_path);
     cfg_load();
+    fire_b = odroid_settings_app_int32_get(FIRE_KEY, 1) != 0;
 
     slot_of(cfg.frame);
     /* before cbm_init: sid_init() makes the SID's event queue only if the
@@ -1341,12 +1437,14 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
         snprintf(fast_disk_value, sizeof fast_disk_value, "%s", fast_disk ? "On" : "Off");
         snprintf(load_icon_value, sizeof load_icon_value, "%s", load_icon ? "On" : "Off");
         snprintf(joy_value, sizeof joy_value, "Port %d", joy_port);
+        snprintf(fire_value, sizeof fire_value, "%s", fire_b ? "B" : "A");
         snprintf(view_value, sizeof view_value, "%s", view_name[view]);
         /* only the rows the game has: the dialog shows a row it cannot
            select (enabled 0) all the same, as if it could */
-        odroid_dialog_choice_t options[8];
+        odroid_dialog_choice_t options[8];  /* a tape's seven and the last */
         int no = 0;
         options[no++] = (odroid_dialog_choice_t){ 100, "Joystick", joy_value, 1, &joy_port_cb };
+        options[no++] = (odroid_dialog_choice_t){ 107, "Fire button", fire_value, 1, &fire_cb };
         options[no++] = (odroid_dialog_choice_t){ 104, "Screen", view_value, 1, &view_cb };
         if (game_kind == KIND_TAPE) {
             options[no++] = (odroid_dialog_choice_t){ 101, "Tape", tape_value, 1, &tape_cb };
@@ -1359,6 +1457,7 @@ void app_main(uint8_t load, uint8_t start_paused, int8_t save_slot)
             options[no++] = (odroid_dialog_choice_t){ 106, "Load icon", load_icon_value, 1, &load_icon_cb };
         options[no++] = (odroid_dialog_choice_t)ODROID_DIALOG_CHOICE_LAST;
         common_emu_input_loop(&joy, options, &repaint);
+        picture_let_go();                   /* (the menu, if it was open, is closed) */
         input(&joy);
 
         int32_t rate = speed_wanted();

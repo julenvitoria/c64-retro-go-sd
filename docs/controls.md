@@ -6,8 +6,8 @@
 
 | Game & Watch | C64 |
 |---|---|
-| D-pad, A | joystick in port 2, A is fire (port 1 from the pause menu) |
-| B | SPACE |
+| D-pad, B | joystick in port 2, B is fire (port 1 from the pause menu) |
+| A | SPACE |
 | TIME | RETURN |
 | GAME | the on-screen keyboard |
 | START, SELECT (Zelda console) | F1, RUN/STOP |
@@ -46,6 +46,9 @@ Besides Retro-Go's own options:
 
 - **Joystick:** port 2 or 1. Most games read port 2; Maniac Mansion and
   Zak McKracken read port 1.
+- **Fire button:** B or A; the other one is SPACE. It is B at first (up to
+  v0.1.7 it was A). In the menus and on the on-screen keyboard A still
+  accepts, whichever is fire.
 - **Screen:** where the 240 lines of the console's screen sit in the C64's
   picture: *Middle* (20 lines of border above and below), *Top* (40 above)
   or *Bottom* (40 below, for games with sprites in the lower border). The
@@ -58,5 +61,5 @@ Besides Retro-Go's own options:
   the game loads. See [Loading games](loading.md).
 
 The joystick port and the screen are kept for each game, in
-`/data/c64/<game>.cfg`. Fast disk, Fast tape and Load icon are kept for all
-games.
+`/data/c64/<game>.cfg`. The fire button, Fast disk, Fast tape and Load
+icon are kept for all games.

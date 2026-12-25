@@ -23,6 +23,9 @@ against [VICE](https://vice-emu.sourceforge.io).
   many C64 frames: one of them at most is drawn, and the others only worked
   out as far as the machine can tell (sprite collisions, not pixels), so 2x
   costs less than twice 1x. The SID's samples are played at the speed reached.
+- **Pause menu:** it draws over both of the LCD's buffers, so the frame is
+  kept aside while it is open (4 bits a pixel, 38 KB of the heap): it is what
+  shows behind the menu and in the preview of a state saved from it.
 - **Save states:** a state is the machine's values one by one, module by module
   (`src/state.c`): no addresses and none of the core's own memory, so it
   loads under any firmware and in later versions of the core, and the PC's

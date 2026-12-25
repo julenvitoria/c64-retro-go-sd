@@ -6,8 +6,8 @@
 
 | Game & Watch | C64 |
 |---|---|
-| Cruceta, A | joystick en el puerto 2, A es disparo (puerto 1 desde el menú de pausa) |
-| B | ESPACIO |
+| Cruceta, B | joystick en el puerto 2, B es disparo (puerto 1 desde el menú de pausa) |
+| A | ESPACIO |
 | TIME | RETURN |
 | GAME | el teclado en pantalla |
 | START, SELECT (consola Zelda) | F1, RUN/STOP |
@@ -48,6 +48,9 @@ Además de las opciones de Retro-Go:
 
 - **Joystick:** puerto 2 o 1. La mayoría de los juegos leen el 2; Maniac
   Mansion y Zak McKracken, el 1.
+- **Fire button** (botón de disparo): B o A; el otro es ESPACIO. Al principio
+  es B (hasta la v0.1.7 era A). En los menús y en el teclado en pantalla A
+  sigue aceptando, sea cual sea el de disparo.
 - **Screen** (pantalla): dónde quedan las 240 líneas de la pantalla de la
   consola dentro de la imagen del C64: *Middle* (20 líneas de borde arriba y
   abajo), *Top* (40 arriba) o *Bottom* (40 abajo, para juegos con sprites en
@@ -60,5 +63,5 @@ Además de las opciones de Retro-Go:
   mientras carga el juego. Mira [Cargar juegos](loading.es.md).
 
 El puerto del joystick y la pantalla se guardan para cada juego, en
-`/data/c64/<juego>.cfg`. Fast disk, Fast tape y Load icon se guardan para
-todos los juegos.
+`/data/c64/<juego>.cfg`. El botón de disparo, Fast disk, Fast tape y Load
+icon se guardan para todos los juegos.

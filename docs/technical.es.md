@@ -26,6 +26,10 @@ contra el original en el PC, y sus tiempos contra
   lo que la máquina puede notar (los choques de sprites, no los píxeles), así
   que 2x cuesta menos del doble que 1x. Las muestras del SID suenan a la
   velocidad que se alcanza.
+- **Menú de pausa:** pinta sobre los dos búferes de la pantalla, así que la
+  imagen se guarda aparte mientras está abierto (4 bits por píxel, 38 KB del
+  heap): es la que se ve detrás del menú y en la miniatura de un estado
+  guardado desde él.
 - **Estados guardados:** un estado son los valores de la máquina uno a uno,
   módulo a módulo (`src/state.c`): sin direcciones y sin nada de la memoria
   propia del núcleo, así que carga con cualquier firmware y en versiones
