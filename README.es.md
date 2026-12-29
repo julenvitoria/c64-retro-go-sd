@@ -12,6 +12,13 @@ protecciones funcionan como en la máquina.
 
 No incluye juegos ni las ROM de Commodore: pon los tuyos.
 
+**Contenido:** [Qué hace falta](#qué-hace-falta) ·
+[En la tarjeta SD](#en-la-tarjeta-sd) · [Las ROM](#las-rom) ·
+[Juegos gratuitos](#juegos-gratuitos-para-empezar) · [Controles](#controles) ·
+[Cargar](#cargar) · [Guardar](#guardar) · [Compatibilidad](#compatibilidad) ·
+[Limitaciones conocidas](#limitaciones-conocidas) · [Más](#más) ·
+[Licencia](#licencia)
+
 ## Versión actual: v0.1.8
 
 Descarga `c64.bin` de la

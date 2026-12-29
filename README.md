@@ -12,6 +12,12 @@ machine.
 
 No games and no Commodore ROMs are included: bring your own.
 
+**Contents:** [What you need](#what-you-need) ·
+[On the SD card](#on-the-sd-card) · [The ROMs](#the-roms) ·
+[Free games](#free-games-to-start-with) · [Controls](#controls) ·
+[Loading](#loading) · [Saving](#saving) · [Compatibility](#compatibility) ·
+[Known limitations](#known-limitations) · [More](#more) · [Licence](#licence)
+
 ## Current version: v0.1.8
 
 Download `c64.bin` from the
